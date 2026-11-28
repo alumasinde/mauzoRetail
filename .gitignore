@@ -1,0 +1,26 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Go
+backend/api.exe
+backend/bin/
+backend/api-live.log
+backend/api_run.log
+backend/storage/
+pos/build/
+pos/frontend/dist/
+
+# Frontend
+node_modules/
+**/dist/
+**/build/
+.svelte-kit/
+**/wailsjs/
+
+# Env / secrets
+.env
+*.local

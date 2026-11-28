@@ -1,0 +1,97 @@
+// Package routes is the master router. It applies global middleware and mounts
+// every module's routes under the correct authentication context. Modules own
+// their route definitions in modules/<name>/routes.go (guide.md §3).
+package routes
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
+
+	"mauzoretail/internal/app"
+	"mauzoretail/internal/core/httpx"
+	"mauzoretail/internal/core/identity"
+	mw "mauzoretail/internal/core/middleware"
+	auditmod "mauzoretail/internal/modules/audit"
+	"mauzoretail/internal/modules/auth"
+	"mauzoretail/internal/modules/supportaccess"
+	"mauzoretail/internal/modules/system"
+	"mauzoretail/internal/modules/tenants"
+	"mauzoretail/internal/modules/users"
+)
+
+// New builds the HTTP router: global middleware and module routes.
+func New(c *app.Container) http.Handler {
+	r := chi.NewRouter()
+	r.Use(chimw.RequestID)
+	r.Use(mw.RequestLogger(c.Log))
+	r.Use(mw.Recoverer)
+	r.Use(mw.CORS(c.Config.HTTP.AllowedOrigins))
+
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) { httpx.WriteError(w, r, httpx.ErrNotFound) })
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteError(w, r, httpx.NewError(http.StatusMethodNotAllowed, "method_not_found", "Method not allowed."))
+	})
+
+	system.Routes(r, c.System)
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(c.RateLimiter.Handler)
+		r.Route("/platform", func(r chi.Router) { platformRoutes(r, c) })
+		r.Route("/t", func(r chi.Router) { tenantRoutes(r, c) })
+		r.Route("/pos", func(r chi.Router) { posRoutes(r, c) })
+		r.Route("/hooks", func(r chi.Router) { webhookRoutes(r, c) })
+	})
+	return r
+}
+
+// platformRoutes is the platform-operator auth context: sign-in plus tenant,
+// staff, support-access and audit administration.
+func platformRoutes(r chi.Router, c *app.Container) {
+	auth.PublicRoutes(r, c.AuthH, "platform")
+
+	r.Group(func(r chi.Router) {
+		r.Use(mw.Authenticate(c.Auth))
+		r.Use(mw.RequireActor(identity.ActorPlatformUser))
+		auth.PrivateRoutes(r, c.AuthH)
+		tenants.Routes(r, c.TenantsH)
+		users.PlatformRoutes(r, c.PlatformUserH)
+		supportaccess.Routes(r, c.SupportH)
+		auditmod.PlatformRoutes(r, c.AuditH)
+	})
+}
+
+// tenantRoutes is the tenant-user auth context: sign-in, invitations, staff
+// and tenant audit. Modules mount here behind mw.Authenticate + RequireActor +
+// BranchScope as phases land.
+func tenantRoutes(r chi.Router, c *app.Container) {
+	auth.PublicRoutes(r, c.AuthH, "tenant")
+	users.PublicTenantRoutes(r, c.MembersH)
+
+	r.Group(func(r chi.Router) {
+		r.Use(mw.Authenticate(c.Auth))
+		// Both tenant members and support actors reach private auth endpoints.
+		auth.PrivateRoutes(r, c.AuthH)
+
+		r.Group(func(r chi.Router) {
+			// Members get their role's access; support sessions get the
+			// read-only SupportAccess set — writes 403 on mw.Can either way.
+			r.Use(mw.RequireActorAny(identity.ActorUser, identity.ActorSupport))
+			users.TenantRoutes(r, c.MembersH)
+			auditmod.TenantRoutes(r, c.AuditH)
+		})
+	})
+}
+
+// posRoutes is the terminal + cashier device context: nav /pos and
+// MauzoRetailPOS.exe share these endpoints (ADR 0002).
+func posRoutes(_ chi.Router, c *app.Container) {
+	_ = c // mounted in Phase 7 (POS terminal pairing + sync)
+}
+
+// webhookRoutes handles provider callbacks (M-Pesa Daraja, eTIMS): verified by
+// provider credentials, never by session.
+func webhookRoutes(_ chi.Router, c *app.Container) {
+	_ = c // mounted in Phase 14/15 (integrations)
+}

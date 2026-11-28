@@ -1,34 +1,23 @@
 # Mauzo Retail
 
-Enterprise, multi-tenant retail management platform for **Kenyan clothing,
-hardware and electronics businesses** — from a single shop to a multi-branch
-chain. Back-office operations (catalogue, inventory, purchasing, finance,
-reports) plus point of sale, with M-Pesa, KRA eTIMS and offline selling built in.
+Enterprise, multi-tenant retail business-management platform for the Kenyan
+market: clothing & fashion, hardware & building materials, electronics & phones
+— from a single shop to a multi-branch chain.
 
-## Applications
+One codebase, three applications, one backend:
 
-| App | Delivered as | For |
-|---|---|---|
-| Platform Admin | Web | Mauzo operators |
-| Business Back-office | Web | Owners, managers, accountants, storekeepers, auditors |
-| **POS — nav module** | Back-office sidebar → **POS** (`/pos`), online | Cashiers, supervisors |
-| **POS — desktop** | **`MauzoRetailPOS.exe`** for Windows, full offline | Cashiers, supervisors |
-| API + workers | Go services | Everything above |
+| App | Path | Users | Tech |
+|---|---|---|---|
+| **Platform Admin** | `frontend/apps/platform` | SaaS operators | Svelte 5 + TS (SvelteKit, static SPA) |
+| **Business Back-office** | `frontend/apps/web` | Tenant owners, managers, accountants, storekeepers, auditors | Svelte 5 + TS (SvelteKit, static SPA) |
+| **POS — nav module** | `frontend/apps/web` route `/pos` | Cashiers, supervisors | Shared `pos-ui`, `HttpRuntime`, online-first |
+| **POS — desktop** | `pos/` + `frontend/apps/pos` → `MauzoRetailPOS.exe` | Cashiers, supervisors | Shared `pos-ui`, Wails v2, local SQLite, full offline |
+| **API + workers** | `backend/` | All of the above | Go, chi, MySQL 8, REST/JSON, SSE |
 
-Both POS surfaces share one UI and the same Go business rules.
+## Docs
 
-## Stack
-
-Go (chi, MySQL 8) · Svelte 5 + TypeScript (SvelteKit SPA) · Wails v2 + SQLite for the exe.
-
-## Documentation
-
-- [docs/product.md](docs/product.md) — target market, editions, enterprise capabilities, scope
-- [docs/guide.md](docs/guide.md) — engineering guide and conventions
-- [docs/permissions.md](docs/permissions.md) — permission catalogue and default roles
-- [docs/adr/](docs/adr/) — architecture decisions
-- [progress.md](progress.md) — delivery tracker
-
-## Getting started
-
-See [guide §15](docs/guide.md#15-getting-started-local-development).
+- [docs/product.md](docs/product.md) — target market, editions, enterprise scope
+- [docs/guide.md](docs/guide.md) — engineering rules, architecture, conventions
+- [docs/permissions.md](docs/permissions.md) — permission catalogue + role matrix
+- [docs/adr/](docs/adr/) — architecture decision records (all decisions closed)
+- [progress.md](progress.md) — ⬜🟡✅ phase / feature tick-list

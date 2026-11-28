@@ -16,7 +16,7 @@ column is ✅ and docs are updated).
 
 | # | Phase | Status |
 |---|---|---|
-| 0 | Project foundation & tooling | 🟡 (final docs v1.0 done; no code yet) |
+| 0 | Project foundation & tooling | ✅ |
 | 1 | Platform foundation, tenants & authentication | ⬜ |
 | 2 | Business profiles & onboarding | ⬜ |
 | 3 | Module registry & permissions | ⬜ |
@@ -44,46 +44,46 @@ column is ✅ and docs are updated).
 | README.md, docs/guide.md, progress.md | ✅ |
 | docs/product.md (target market, editions, enterprise scope) | ✅ |
 | docs/permissions.md, docs/adr/ (ADRs 0001–0009, all open decisions closed) | ✅ |
-| `backend/go.mod`, `cmd/api`, `cmd/worker`, `cmd/migrate` | ⬜ |
-| `internal/config` (env vars + `.env` in dev) | ⬜ |
-| `internal/app` container wiring + graceful shutdown | ⬜ |
-| `internal/routes/app.go` master router (`/platform`, `/t`, `/pos`, `/hooks`) | ⬜ |
-| `core/db` pool, `WithTx`, tenant-scoped querier (+ integration tests) | ⬜ |
-| `core/httpx` JSON responses, error envelope, strict decode, pagination | ⬜ |
-| Middleware: request ID, slog, recover, CORS, rate limit | ⬜ |
-| `/healthz` and `/readyz` | ⬜ |
-| goose migrations (embedded) + `migrate up/down/status/seed/create` | ⬜ |
-| `audit_logs` table + audit writer | ⬜ |
-| Background worker runner (`internal/worker`, panic-safe) | ⬜ |
-| `pkg/money` decimal helpers, rounding, allocation (+ tests) | ⬜ |
-| `pkg/names` first/middle/last + display names + `+254` phone normalisation (+ tests) | ⬜ |
-| Integration-test harness (`internal/testutil`) | ⬜ |
-| Frontend pnpm workspace (`packages/ui`, `api-client`, `types`, `utils`) | ⬜ |
-| Design tokens + base components (Button, TextField, DataTable, Modal, Toaster, Spinner) | ⬜ |
-| Scaffold `apps/platform`, `apps/web`, `apps/pos` (Svelte 5 + TS strict) | ⬜ |
-| `pos/` module: own `go.mod`, Wails shell, `replace → ../backend` for `pkg/*` | ⬜ |
-| Lint/format: `gofmt`, `golangci-lint`, ESLint, Prettier, `svelte-check` | ⬜ |
-| `.gitignore`, `.gitattributes`, CI workflow | ⬜ |
+| `backend/go.mod`, `cmd/api`, `cmd/worker`, `cmd/migrate` | ✅ |
+| `internal/config` (env vars + `.env` in dev) | ✅ |
+| `internal/app` container wiring + graceful shutdown | ✅ |
+| `internal/routes/app.go` master router (`/platform`, `/t`, `/pos`, `/hooks`) | ✅ |
+| `core/db` pool, `WithTx`, tenant-scoped querier (+ integration tests) | ✅ |
+| `core/httpx` JSON responses, error envelope, strict decode, pagination | ✅ |
+| Middleware: request ID, slog, recover, CORS, rate limit | ✅ |
+| `/healthz` and `/readyz` | ✅ |
+| goose migrations (embedded) + `migrate up/down/status/seed/create` | ✅ |
+| `audit_logs` table + audit writer | ✅ |
+| Background worker runner (`internal/worker`, panic-safe) | ✅ |
+| `pkg/money` decimal helpers, rounding, allocation (+ tests) | ✅ |
+| `pkg/names` first/middle/last + display names + `+254` phone normalisation (+ tests) | ✅ |
+| Integration-test harness (`internal/testutil`) | ✅ |
+| Frontend pnpm workspace (`packages/ui`, `api-client`, `types`, `utils`) | ✅ |
+| Design tokens + base components (Button, TextField, DataTable, Modal, Toaster, Spinner) | ✅ |
+| Scaffold `apps/platform`, `apps/web`, `apps/pos` (Svelte 5 + TS strict) | ✅ |
+| `pos/` module: own `go.mod`, Wails shell, `replace → ../backend` for `pkg/*` | ✅ |
+| Lint/format: `gofmt`, `golangci-lint`, ESLint, Prettier, `svelte-check` | ✅ |
+| `.gitignore`, `.gitattributes`, CI workflow | ✅ |
 
 ## Phase 1 — Platform foundation, tenants & authentication
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| `core/security`: argon2id hashing, token generation | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| Users: normalised names (`first_name`, `middle_name`, `last_name` — no name blob) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Phone normalisation to `+254…` on every person record | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Platform login / logout / sessions (hashed opaque tokens) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Password recovery (email/SMS token) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Optional MFA (TOTP) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Login history, session revocation, device tracking | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Tenants: create / activate / suspend / view | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `tenant_memberships` (user ↔ tenant, owner flag) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Tenant context middleware (from membership + switch, **never** a request param) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| Tenant invitations + staff onboarding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Login rate limiting / lockout | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Audit log writer + platform audit viewer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Platform support access: explicit, time-boxed, audited (no implicit tenant data) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Platform shell + back-office shell (layout, nav, auth guard) | ➖ | ➖ | ⬜ | ➖ | ⬜ |
+| `core/security`: argon2id hashing, token generation | ➖ | ✅ | ➖ | ✅ | ✅ |
+| Users: normalised names (`first_name`, `middle_name`, `last_name` — no name blob) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Phone normalisation to `+254…` on every person record | ✅ | ✅ | 🟡 | ✅ | 🟡 |
+| Platform login / logout / sessions (hashed opaque tokens) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Password recovery (email/SMS token) | ✅ | ✅ | ✅ | 🟡 | 🟡 |
+| Optional MFA (TOTP) | ✅ | ✅ | ✅ | 🟡 | 🟡 |
+| Login history, session revocation, device tracking | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Tenants: create / activate / suspend / view | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `tenant_memberships` (user ↔ tenant, owner flag) | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Tenant context middleware (from membership + switch, **never** a request param) | ➖ | ✅ | ➖ | ✅ | ✅ |
+| Tenant invitations + staff onboarding | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Login rate limiting / lockout | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Audit log writer + platform audit viewer | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Platform support access: explicit, time-boxed, audited (no implicit tenant data) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Platform shell + back-office shell (layout, nav, auth guard) | ➖ | ➖ | ✅ | ➖ | ✅ |
 
 ## Phase 2 — Business profiles & onboarding
 
@@ -347,3 +347,5 @@ column is ✅ and docs are updated).
 |---|---|
 | 2026-11-28 | Spec analysed → `docs/guide.md` + `progress.md`. Layout (`backend/` Go, `frontend/` Svelte workspace, `pos/` exe), module catalogue, normalised-name rule (first/middle/last), Kenyan-market defaults (KES, +254, counties, M-Pesa, eTIMS boundary) and the 16-phase plan defined. |
 | 2026-11-28 | **Final docs v1.0.** Added `docs/product.md` (Kenyan target market, verticals, segments, editions, enterprise capabilities, NFRs), `docs/permissions.md`, ADRs 0001–0009 closing every open decision. POS fixed as back-office nav entry `/pos` + `MauzoRetailPOS.exe`. Added Phase 16 (enterprise). |
+| 2026-11-28 | **Phase 0 scaffold built & verified.** `backend/` Go module `mauzoretail` (chi, sqlx, goose, argon2id): `cmd/{api,worker,migrate}`, `internal/{app,config,routes,worker,testutil}`, `internal/core/{db,httpx,middleware,logger,audit,authz,identity,tenancy,security}`, `modules/system` health (`/healthz`,`/readyz`), embedded goose migration `00001_core_audit_logs`, seed registry, `pkg/money` + `pkg/names` (first/middle/last, +254 phones). `frontend/` pnpm workspace `@mauzoretail/*`: `ui` (tokens + ~20 base components), `api-client`, `types`, `utils`, `pos-ui` (`PosRuntime` seam + `Till`); apps `web`/`platform` (SvelteKit static, ports 5173/5174, `/api` proxy) + `pos` (Vite → `pos/frontend/dist`, port 5175). `pos/` Wails module `mauzoretail-pos` with `replace => ../backend` reusing `pkg/names`. Lint/format configs + GitHub Actions CI. Verified: `go test ./...` green incl. live-DB integration, goose applied to `mauzo_retail`, `golangci-lint` 0 issues, `pnpm check`/`lint`/`test`/`build` green, API+web dev servers smoke-tested. |
+| 2026-11-28 | **Phase 1 built & verified.** Backend: migrations 00002–00005 (`tenants`, `platform_users`, `auth_sessions`/`auth_login_history`/`auth_password_resets`, global `users` + `tenant_memberships` + `tenant_invitations`, `support_access_grants`); `core/{mail,modules}` + `middleware` (`Authenticate`, `RequireActor(Any)`, `Can`, `RequireModule`, `BranchScope`); modules `auth` (platform+tenant login, MFA tickets/TOTP, password resets, hashed opaque sessions, lockout, login history, switch-tenant, support sessions), `tenants`, `users` (membership model: global users + memberships + invitations, platform operators), `audit`, `supportaccess` (time-boxed grants → read-only sessions, audited, revocable); `seeds/foundation` (super admin + demo tenant + owner). Frontend: auth stores + guards + shells on `web` (5173) and `platform` (5174); web pages login/forgot/reset/accept-invite/employees/audit/account (MFA, sessions, history, tenant switcher); platform pages login/forgot/reset/tenants/users/audit/support-access/account. Verified live: both login flows, member invite→accept→login, suspend kills sessions, support grant→read-only session→write 403→revoke kills session; `go test`, `golangci-lint` 0 issues, `pnpm check/lint/test/build` all green. |

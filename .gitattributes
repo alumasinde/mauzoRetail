@@ -1,0 +1,10 @@
+# Line endings: LF for shell scripts and sources, CRLF for Windows files.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sql text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
