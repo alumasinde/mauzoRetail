@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 )
@@ -45,6 +46,24 @@ func WithTx(ctx context.Context, conn *sqlx.DB, fn func(tx *sqlx.Tx) error) (err
 		return fmt.Errorf("db: commit: %w", err)
 	}
 	return nil
+}
+
+// WithTxRetry runs fn inside a transaction, retrying the whole unit when
+// InnoDB reports a deadlock (1213) or lock-wait timeout (1205) — the
+// recommended recovery since the tx rolled back cleanly. Bounded attempts
+// with a short backoff.
+func WithTxRetry(ctx context.Context, conn *sqlx.DB, attempts int, fn func(tx *sqlx.Tx) error) error {
+	for i := 0; ; i++ {
+		err := WithTx(ctx, conn, fn)
+		if err == nil || i+1 >= attempts || !IsContention(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(20*(i+1)) * time.Millisecond):
+		}
+	}
 }
 
 // IsNotFound reports whether err is sql.ErrNoRows.

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"path/filepath"
 
 	"github.com/jmoiron/sqlx"
@@ -14,6 +15,7 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
 	"mauzoretail/internal/modules/registry"
@@ -43,6 +45,7 @@ type moduleServices struct {
 	catalog     *catalog.Service
 	taxonomy    *catalog.TaxonomyService
 	suppliers   *catalog.SupplierService
+	inventory   *inventory.Service
 }
 
 // wireModules builds the feature-module services and links them back into the
@@ -55,6 +58,13 @@ func wireModules(conn *sqlx.DB, cfg config.Config, tenantSvc *tenants.Service, a
 	settingsStore := coresettings.NewStore(conn)
 	branchSvc := branches.NewService(conn, branchRepo)
 	locationSvc := locations.NewService(locationRepo, branchSvc)
+	// Every new branch gets a default store location; idempotent (onboarding
+	// provisions the first one explicitly as well).
+	branchSvc.OnCreated = func(ctx context.Context, tenantID, branchID uint64) {
+		if _, err := locationSvc.CreateDefault(ctx, tenantID, branchID, "Main Store"); err != nil {
+			slog.Default().Warn("default location for branch", "branch", branchID, "err", err)
+		}
+	}
 	terminalSvc := terminals.NewService(terminalRepo, branchSvc)
 	subsSvc := subscriptions.NewService(subsRepo, cfg.Onboarding.TrialDays)
 	registrySvc := registry.NewService(registry.NewRepo(conn), subsSvc)
@@ -86,12 +96,18 @@ func wireModules(conn *sqlx.DB, cfg config.Config, tenantSvc *tenants.Service, a
 	if err != nil {
 		return moduleServices{}, err
 	}
+	// Phase 5: inventory engine — the ledger is the only stock write path;
+	// its projection feeds the catalogue's stock badges and overview.
+	invSvc := inventory.NewService(conn, inventory.NewRepo(conn),
+		inventory.NewDocsRepo(conn), catalogSvc, branchSvc, settingsStore)
+	catalogSvc.SetStockSource(catalog.NewStockSource(invSvc))
 	return moduleServices{
 		settings: settingsStore, branches: branchSvc, locations: locationSvc,
 		terminals: terminalSvc, subs: subsSvc, registry: registrySvc, bt: btSvc,
 		roles: rolesSvc, rolesAccess: rolesAccess, approvals: apprSvc,
 		onboarding: onboardingSvc,
 		catalog:    catalogSvc, taxonomy: taxSvc, suppliers: supSvc,
+		inventory: invSvc,
 	}, nil
 }
 

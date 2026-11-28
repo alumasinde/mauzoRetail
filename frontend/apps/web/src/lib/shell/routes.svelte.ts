@@ -52,6 +52,7 @@ const SHIPPED = new Set([
   '/catalog',
   '/catalog/taxonomy',
   '/catalog/labels',
+  '/inventory',
   '/modules',
   '/approvals',
   '/onboarding',

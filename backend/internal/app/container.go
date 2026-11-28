@@ -23,6 +23,7 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
 	"mauzoretail/internal/modules/registry"
@@ -90,6 +91,11 @@ type Container struct {
 	Catalog    *catalog.Service
 	CatalogH   *catalog.Handler
 	CatalogTax *catalog.TaxonomyHandler
+
+	// Phase 5 — inventory engine.
+	Inventory     *inventory.Service
+	InventoryH    *inventory.Handler
+	InventoryDocs *inventory.DocsHandler
 }
 
 // NewContainer builds the dependency graph: config → logger → pool → shared
@@ -209,6 +215,9 @@ func buildContainer(cfg config.Config, log *slog.Logger, conn *sqlx.DB,
 		Catalog:        svcs.catalog,
 		CatalogH:       catalogHandler(svcs),
 		CatalogTax:     catalog.NewTaxonomyHandler(svcs.taxonomy),
+		Inventory:      svcs.inventory,
+		InventoryH:     inventory.NewHandler(svcs.inventory),
+		InventoryDocs:  inventory.NewDocsHandler(svcs.inventory),
 	}
 }
 

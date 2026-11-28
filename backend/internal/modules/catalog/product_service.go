@@ -448,24 +448,8 @@ func (s *Service) buildScalars(ctx context.Context, tenantID uint64, req Product
 			return Product{}, ErrBadUnit
 		}
 	}
-	// Tracking mode stays consistent with kind and sell mode.
-	switch {
-	case p.Kind == KindComposite:
-		p.TrackingMode = TrackComposite
-	case p.SellBy == SellByWeight:
-		p.TrackingMode = TrackWeighted
-	case p.SellBy == SellByLength:
-		p.TrackingMode = TrackLength
-	case p.TrackingMode == TrackWeighted && p.SellBy != SellByWeight:
-		return Product{}, ErrBadTracking
-	case p.TrackingMode == TrackLength && p.SellBy != SellByLength:
-		return Product{}, ErrBadTracking
-	case p.TrackingMode == TrackComposite:
-		return Product{}, ErrBadTracking
-	case p.Kind == KindService && p.TrackingMode != TrackQuantity:
-		return Product{}, ErrBadTracking
-	case len(req.Variants) > 0 && p.TrackingMode == TrackQuantity:
-		p.TrackingMode = TrackVariant
+	if err := trackingConsistency(req, &p); err != nil {
+		return Product{}, err
 	}
 	if req.Attributes != nil {
 		raw, err := json.Marshal(req.Attributes)
@@ -476,6 +460,31 @@ func (s *Service) buildScalars(ctx context.Context, tenantID uint64, req Product
 		p.Attributes = &rm
 	}
 	return p, nil
+}
+
+// trackingConsistency keeps the tracking mode consistent with the product's
+// kind and sell mode — weight/length/composite modes are derived, serialized
+// and batch stay explicit.
+func trackingConsistency(req ProductRequest, p *Product) error {
+	switch {
+	case p.Kind == KindComposite:
+		p.TrackingMode = TrackComposite
+	case p.SellBy == SellByWeight:
+		p.TrackingMode = TrackWeighted
+	case p.SellBy == SellByLength:
+		p.TrackingMode = TrackLength
+	case p.TrackingMode == TrackWeighted && p.SellBy != SellByWeight:
+		return ErrBadTracking
+	case p.TrackingMode == TrackLength && p.SellBy != SellByLength:
+		return ErrBadTracking
+	case p.TrackingMode == TrackComposite:
+		return ErrBadTracking
+	case p.Kind == KindService && p.TrackingMode != TrackQuantity:
+		return ErrBadTracking
+	case len(req.Variants) > 0 && p.TrackingMode == TrackQuantity:
+		p.TrackingMode = TrackVariant
+	}
+	return nil
 }
 
 // modeFields parses and validates sell-by / tracking-mode / tax-category

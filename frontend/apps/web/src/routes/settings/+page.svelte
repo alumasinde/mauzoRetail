@@ -23,6 +23,7 @@
   let till = $state('');
   let paybill = $state('');
   let mpesaAcct = $state('');
+  let allowNegative = $state(false);
 
   onMount(async () => {
     try {
@@ -38,6 +39,7 @@
       till = String(val('receipt.mpesa_till', ''));
       paybill = String(val('receipt.mpesa_paybill', ''));
       mpesaAcct = String(val('receipt.mpesa_account', ''));
+      allowNegative = Boolean(val('inventory.allow_negative_stock', false));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Load failed');
     } finally {
@@ -122,6 +124,24 @@
         }}
       >
         Save tax
+      </Button>
+    </section>
+
+    <section class="group">
+      <h2>Inventory</h2>
+      <label class="check">
+        <input type="checkbox" bind:checked={allowNegative} />
+        Allow stock to go below zero
+      </label>
+      <p class="hint">
+        Blocked by default — sales, wastage and dispatches that would overdraw a location are rejected. Enable
+        only if you want stock to run negative and reconcile later.
+      </p>
+      <Button
+        loading={busy === 'inventory.allow_negative_stock'}
+        onclick={() => save('inventory.allow_negative_stock', allowNegative)}
+      >
+        Save inventory policy
       </Button>
     </section>
 
@@ -219,6 +239,12 @@
     align-items: center;
     gap: 0.5rem;
     font-size: 0.88rem;
+  }
+  .hint {
+    margin: -0.5rem 0 0;
+    font-size: 0.78rem;
+    color: var(--color-text-muted, #64748b);
+    max-width: 34rem;
   }
   .chips {
     display: flex;

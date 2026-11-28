@@ -33,6 +33,9 @@ import (
 
 	// Phase 4 — catalogue.
 	_ "mauzoretail/internal/modules/catalog"
+
+	// Phase 5 — inventory engine.
+	_ "mauzoretail/internal/modules/inventory"
 )
 
 // init marks the permission registry complete: every module above has run its

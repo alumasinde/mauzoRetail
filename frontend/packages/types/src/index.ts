@@ -52,10 +52,14 @@ export interface PersonName {
 // ─── Organisation (Phase 3 expands: groups, locations) ─────────────────────
 
 export interface Branch {
-  id: number;
-  tenant_id: number;
+  id: string; // public id
   code: string;
   name: string;
+  phone?: string;
+  location?: string;
+  county_id?: number;
+  is_main: boolean;
+  status: string;
 }
 
 // ─── Auth & tenancy (Phase 1) ───────────────────────────────────────────────
@@ -216,3 +220,4 @@ export interface AuditEntry {
 }
 
 export * from './catalog';
+export * from './inventory';

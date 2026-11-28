@@ -22,6 +22,8 @@ type Service struct {
 	conn   *sqlx.DB
 	repo   *Repo
 	groups *GroupRepo
+	// OnCreated runs after a branch is committed (default location, etc.).
+	OnCreated func(ctx context.Context, tenantID, branchID uint64)
 }
 
 // NewService builds a Service.
@@ -84,6 +86,9 @@ func (s *Service) Create(ctx context.Context, tenantID uint64, req CreateRequest
 			return Branch{}, ErrCodeTaken
 		}
 		return Branch{}, err
+	}
+	if s.OnCreated != nil {
+		s.OnCreated(ctx, tenantID, b.ID)
 	}
 	return b, nil
 }

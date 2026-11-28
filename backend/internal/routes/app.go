@@ -19,6 +19,7 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
 	"mauzoretail/internal/modules/registry"
@@ -103,6 +104,7 @@ func tenantRoutes(r chi.Router, c *app.Container) {
 			roles.TenantRoutes(r, c.RolesH)
 			approvals.TenantRoutes(r, c.ApprovalsH)
 			catalog.TenantRoutes(r, c.CatalogH, c.CatalogTax)
+			inventory.TenantRoutes(r, c.InventoryH, c.InventoryDocs)
 		})
 	})
 }
