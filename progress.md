@@ -1,0 +1,322 @@
+# Mauzo Retail — Progress Tracker
+
+**Legend:** ⬜ Not started · 🟡 In progress · ✅ Done · ⛔ Blocked · ➖ Not applicable
+
+**Columns:** **DB** = schema + migration + seed · **API** = repo, service, handler, routes,
+permissions, validation · **UI** = working Svelte screen(s) wired to the API · **Tests** =
+automated unit/integration tests · **Status** = overall (✅ only when every applicable
+column is ✅ and docs are updated).
+
+> Rule: a feature that only has a visual interface is **not done**. Money, payment,
+> inventory, tax and authorization features must work end to end before you tick them.
+
+---
+
+## Summary
+
+| # | Phase | Status |
+|---|---|---|
+| 0 | Project foundation & tooling | 🟡 (docs done; no code yet) |
+| 1 | Platform foundation, tenants & authentication | ⬜ |
+| 2 | Business profiles & onboarding | ⬜ |
+| 3 | Module registry & permissions | ⬜ |
+| 4 | Catalogue: products, variants, units & barcodes | ⬜ |
+| 5 | Inventory engine | ⬜ |
+| 6 | Purchasing & suppliers | ⬜ |
+| 7 | Sales, payments & POS operations | ⬜ |
+| 8 | Customers & credit accounts | ⬜ |
+| 9 | Returns, exchanges & refunds | ⬜ |
+| 10 | Integrated finance & cash sessions | ⬜ |
+| 11 | Industry extensions (clothing / hardware / electronics) | ⬜ |
+| 12 | Reports & analytics | ⬜ |
+| 13 | Windows POS terminal & offline synchronisation | ⬜ |
+| 14 | Kenyan integrations (M-Pesa, eTIMS, notifications) | ⬜ |
+| 15 | Production hardening & deployment | ⬜ |
+
+---
+
+## Phase 0 — Project foundation & tooling
+
+| Feature | Status |
+|---|---|
+| Repo structure (`backend/`, `frontend/`, `pos/`, `docs/`) | ✅ |
+| README.md, docs/guide.md, progress.md | ✅ |
+| docs/permissions.md, docs/adr/ | ⬜ |
+| `backend/go.mod`, `cmd/api`, `cmd/worker`, `cmd/migrate` | ⬜ |
+| `internal/config` (env vars + `.env` in dev) | ⬜ |
+| `internal/app` container wiring + graceful shutdown | ⬜ |
+| `internal/routes/app.go` master router (`/platform`, `/t`, `/pos`, `/hooks`) | ⬜ |
+| `core/db` pool, `WithTx`, tenant-scoped querier (+ integration tests) | ⬜ |
+| `core/httpx` JSON responses, error envelope, strict decode, pagination | ⬜ |
+| Middleware: request ID, slog, recover, CORS, rate limit | ⬜ |
+| `/healthz` and `/readyz` | ⬜ |
+| goose migrations (embedded) + `migrate up/down/status/seed/create` | ⬜ |
+| `audit_logs` table + audit writer | ⬜ |
+| Background worker runner (`internal/worker`, panic-safe) | ⬜ |
+| `pkg/money` decimal helpers, rounding, allocation (+ tests) | ⬜ |
+| `pkg/names` first/middle/last + display names + `+254` phone normalisation (+ tests) | ⬜ |
+| Integration-test harness (`internal/testutil`) | ⬜ |
+| Frontend pnpm workspace (`packages/ui`, `api-client`, `types`, `utils`) | ⬜ |
+| Design tokens + base components (Button, TextField, DataTable, Modal, Toaster, Spinner) | ⬜ |
+| Scaffold `apps/platform`, `apps/web`, `apps/pos` (Svelte 5 + TS strict) | ⬜ |
+| `pos/` module: own `go.mod`, Wails shell, `replace → ../backend` for `pkg/*` | ⬜ |
+| Lint/format: `gofmt`, `golangci-lint`, ESLint, Prettier, `svelte-check` | ⬜ |
+| `.gitignore`, `.gitattributes`, CI workflow | ⬜ |
+
+## Phase 1 — Platform foundation, tenants & authentication
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| `core/security`: argon2id hashing, token generation | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Users: normalised names (`first_name`, `middle_name`, `last_name` — no name blob) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Phone normalisation to `+254…` on every person record | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Platform login / logout / sessions (hashed opaque tokens) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Password recovery (email/SMS token) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Optional MFA (TOTP) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Login history, session revocation, device tracking | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Tenants: create / activate / suspend / view | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `tenant_memberships` (user ↔ tenant, owner flag) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Tenant context middleware (from membership + switch, **never** a request param) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Tenant invitations + staff onboarding | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Login rate limiting / lockout | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Audit log writer + platform audit viewer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Platform support access: explicit, time-boxed, audited (no implicit tenant data) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Platform shell + back-office shell (layout, nav, auth guard) | ➖ | ➖ | ⬜ | ➖ | ⬜ |
+
+## Phase 2 — Business profiles & onboarding
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Business profiles: clothing, hardware, electronics (+ custom) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Profile templates: default modules, units, categories, settings, receipt | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Profile Engine: apply profile to tenant (idempotent) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Profiles are defaults, not cages (any module enableable after) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Subscription plans & tenant subscriptions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Onboarding wizard: business info → profile → branches/locations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Wizard: tax defaults, payment methods, terminals, first admin | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Default setup per tenant: main branch, main location, cash + M-Pesa accounts, owner role | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Tenant settings (key/value + JSON-schema validation) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Counties reference table (47, seeded) — branches/customers reference it | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+
+## Phase 3 — Module registry & permissions
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Module registry (code, deps, config schema, nav, widgets, `RecommendedFor`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Effective modules computed: core ∪ enabled ∧ platform-active ∧ in-plan | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Dependency resolution on enable/disable (`cascade`, `module_has_dependents`) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Graceful degradation:** disabled module → `module_disabled` 403, nav "Soon", widget placeholder — nothing else breaks | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `RequireModule` middleware | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Permission registry (`permissions.go` per module → DB sync, boot validation) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Roles CRUD + role templates per tenant (`authz.RoleTemplates`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `Can(perm)` middleware + branch-scope check (`X-Branch-Id`) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| No-escalation rule (grant/assign only what you hold) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Staff: CRUD, roles, branch assignment (names normalised) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Dynamic navigation API (modules × permissions) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Sensitive permissions → audit + supervisor PIN at POS | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Separation of duties config (thresholds, initiator ≠ approver) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 4 — Catalogue: products, variants, units & barcodes
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Categories (tree) / brands | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Units of measure + per-product conversions (`pkg/unitconv`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Products: physical, service; `tracking_mode` per product (quantity/variant/serialized/batch/weighted/length/composite) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Product variants + normalised attributes (size, colour…) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Multiple barcodes per product/variant, unique per tenant | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `pkg/barcode`: EAN/UPC validation, weighted-barcode rules | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier product codes (`product_suppliers`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Tax categories on products (inclusive/exclusive per tenant setting) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Reorder levels, product status, archive-instead-of-delete | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Product images / attachments (storage interface) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Import / export (CSV/XLSX) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Barcode label printing | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| No industry columns on `products` — extension tables only | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+
+## Phase 5 — Inventory engine
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Inventory locations per branch (shop_floor/back_store/warehouse/damaged/quarantine) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Stock movement ledger — append-only, the ONLY way stock changes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `inventory_balances` projection, updated in the same tx (null-variant-safe unique key) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Serialised items table (serial + dual IMEI, per-tenant unique) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Product batches (expiry, FEFO rotation policy) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Stock adjustments (reason codes, approval workflow) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Transfers: request → approve → dispatch → in-transit → receive → discrepancies | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Stocktaking / cycle counts + variance posting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Reserved / damaged / lost stock states | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Negative stock: blocked by default, explicit tenant policy + reporting if allowed | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Valuation: weighted-average cost (FIFO vs WAC is open decision #1, guide §17) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Reorder alerts + low-stock report | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `SELECT … FOR UPDATE` locking, consistent order, deadlock retry | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+
+## Phase 6 — Purchasing & suppliers
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Suppliers (KRA PIN, terms, credit limit; contact person normalised) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Purchase requisitions (optional) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Purchase orders: draft → approve → partial → received/closed | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Goods receipts — stock moves ONLY on receipt, never on PO | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Partial receipts + discrepancy recording | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier invoices (separate document from GRN) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier payments + allocations + credit notes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier balances / payables derived from documents | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier price comparison + purchase history | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Supplier returns | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 7 — Sales, payments & POS operations
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Sale lifecycle (draft → pending_payment → completed → cancelled/partially_paid/refunded) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Sale completion in ONE tx (sale + items + movements + balances + payments + allocations + audit + outbox) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Idempotency keys / duplicate-completion prevention | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Sale-item snapshots (description, SKU, unit price, unit cost survive later edits) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Payment methods registry (cash, M-Pesa, card, bank, credit — seeded, configurable) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `payments` + `payment_allocations` (split tender, many-to-many) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Quotations / sales orders (non-POS flow) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| POS screen: scanner-first, barcode lookup, search, variant pick, keyboard shortcuts | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Online POS module in back-office (`/pos`, same UI as exe, `HttpRuntime`, online-first) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Browser sessions register as terminals (`device_type = browser`), own cash sessions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Held/suspended sales | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Item & sale discounts (permission + approval thresholds) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Cash sessions: open float → movements → blind count → variance → review | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Physical cash vs M-Pesa kept separate in session totals | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Credit sales (permission + customer credit limit) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Voids (controlled, audited — completed sales never edited) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Serialised sale: lock + mark the exact unit sold | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Receipts: tenant template engine (`pkg/receiptfmt`), tax + M-Pesa breakdown | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Concurrent checkout tests (two terminals, last unit, duplicate requests) | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+
+## Phase 8 — Customers & credit accounts
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Customers (normalised names + optional `business_name`, `+254` phones) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Customer groups + pricing tiers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Purchase history | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Credit accounts: limits, transactions traceable to sale/payment/adjustment | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Outstanding balances + statements | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Credit-limit changes gated by permission (cashier creates ≠ approves) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Credit collections (allocate payments to open documents) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 9 — Returns, exchanges & refunds
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Returns reference original sale; returnable-quantity validation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Condition classification: sellable / damaged / defective / inspect / supplier-return | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Serialised return: match original serial/IMEI + ownership status | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Stock reversal via compensating movements (no deletes) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Refunds: payment record or customer credit — never cash-out-of-thin-air | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Exchanges (difference settlement) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Financial reversal + audit + return receipt | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 10 — Integrated finance & cash sessions
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| `financial_accounts` (cash, bank, M-Pesa till, petty cash) per tenant/branch | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `financial_transactions` (in/out, referenced to source docs) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Expenses: categories, submit → approve → pay (unpaid ≠ cash out) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Internal account transfers + deposits/withdrawals | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Receivables / payables derived from documents + allocations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Cash-flow + branch financial reports | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Gross profit: net sales − COGS (historical unit cost), VAT-as-liability handled | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Payment reconciliation (accounts vs documents) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Terminology enforced: revenue ≠ payments received ≠ cash balance | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 11 — Industry extensions
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Clothing: fashion collections, size/colour profiles | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Clothing: variant performance report (size × colour) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Hardware: per-unit pricing (bag/pallet/piece), fractional sales | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Hardware: product specifications table | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Electronics: `product_electronics_details` (model, specs) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Electronics: warranties (start/end, provider, linked to sale + serial) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Electronics: warranty claims + device service records | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Electronics: serial history report, warranty-expiry reminders | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Extensions off ⇒ core sales/inventory unaffected (module test) | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+| Bale/mitumba management (later) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 12 — Reports & analytics
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Dashboard widget registry (module × permission; placeholders when off) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Owner dashboard: sales, gross profit, expenses, balances, valuation, top products | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Cashier dashboard: session, today's sales, pending payments, sync status | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Sales reports (date, branch, cashier, product, category, method, returns) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Inventory reports (valuation, movement, ageing, dead stock, reorder) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Purchasing reports (by supplier, history, outstanding invoices) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Finance reports (income/expense, cash flow, balances, profit) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Metrics always derived from transactions — no hand-maintained totals | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Export CSV/XLSX (async for large ranges) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Notifications (bell + delivery status) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 13 — Windows POS terminal & offline synchronisation
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| `pos/` Wails shell building `MauzoRetailPOS.exe` | ➖ | ➖ | ⬜ | ➖ | ⬜ |
+| Shared `packages/pos-ui` checkout UI + `posRuntime` adapter (Wails ⇄ Http) | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
+| Local SQLite schema (`pos/localdb`) + migrations | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+| Terminal registration + device identity + revocation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Terminal heartbeat → online/offline status | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Delta catalogue/price/tax/staff download (version cursor) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| **Terminal stock allocation** for offline selling (never oversell) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Offline sales: client UUIDs, sequence, idempotency → sync queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Upload endpoint: idempotent, acknowledged before queue clear | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Conflict detection (oversell, price change) + manager review queue | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Queue survives restart; ops never silently dropped | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+| Cashier PIN login, supervisor PIN, auto-lock | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| ESC/POS printing 58/80mm (USB / :9100 / spooler); PROVISIONAL banner offline | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
+| Credentials in Windows Credential Manager; no secrets in the .exe | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+| Sync status indicator on POS + monitoring in back-office | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 14 — Kenyan integrations
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Per-tenant Daraja credentials (encrypted, server-only) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| STK Push: initiate → pending → verified callback → reconcile → complete sale | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| C2B confirmation/validation callbacks (dedupe by txn code) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Provider transaction records + raw responses (redacted, retained per policy) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Status-query fallback for missing callbacks; manual reconciliation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| M-Pesa feed to POS (SSE) + branch scoping | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Never treat "STK accepted" as paid; never hold a DB tx open for it | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| **Verify current KRA eTIMS route before building** | ➖ | ➖ | ➖ | ➖ | ⬜ |
+| Tax engine: categories, effective-dated rates, inclusive/exclusive (`pkg/taxcalc`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Tax snapshot per sale line; VAT-as-liability | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| eTIMS boundary: invoice records, submission queue, retries, reconciliation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Notifications: outbox → SMS/email/WhatsApp provider interface | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Events: receipt, payment confirm, credit reminder, warranty expiry, low stock, invites | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Phase 15 — Production hardening & deployment
+
+| Feature | Status |
+|---|---|
+| `deploy/` Dockerfiles (api, worker) + compose + nginx | ⬜ |
+| TLS, static `web`/`platform` hosting, `/api` proxy, SSE settings | ⬜ |
+| Secrets via env/vault; none in images or the .exe | ⬜ |
+| Structured logs, metrics, uptime + error monitoring | ⬜ |
+| Automated DB backups + **tested restore** | ⬜ |
+| Load/concurrency tests vs targets (POS lookup p95 <150 ms, sale p95 <500 ms) | ⬜ |
+| Security pass: tenant/branch isolation tests, CSRF, rate limits, uploads | ⬜ |
+| POS .exe code signing + installer + update channel | ⬜ |
+| CI/CD pipeline | ⬜ |
+| Environments dev/test/staging/prod; no prod data in dev | ⬜ |
+| Pilot rollout + feedback loop | ⬜ |
+
+---
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-11-28 | Spec analysed → `docs/guide.md` + `progress.md`. Layout (`backend/` Go, `frontend/` Svelte workspace, `pos/` exe), module catalogue, normalised-name rule (first/middle/last), Kenyan-market defaults (KES, +254, counties, M-Pesa, eTIMS boundary) and the 16-phase plan defined. |
