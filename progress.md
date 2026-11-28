@@ -16,7 +16,7 @@ column is ✅ and docs are updated).
 
 | # | Phase | Status |
 |---|---|---|
-| 0 | Project foundation & tooling | 🟡 (docs done; no code yet) |
+| 0 | Project foundation & tooling | 🟡 (final docs v1.0 done; no code yet) |
 | 1 | Platform foundation, tenants & authentication | ⬜ |
 | 2 | Business profiles & onboarding | ⬜ |
 | 3 | Module registry & permissions | ⬜ |
@@ -32,6 +32,7 @@ column is ✅ and docs are updated).
 | 13 | Windows POS terminal & offline synchronisation | ⬜ |
 | 14 | Kenyan integrations (M-Pesa, eTIMS, notifications) | ⬜ |
 | 15 | Production hardening & deployment | ⬜ |
+| 16 | Enterprise capabilities (SSO, API/webhooks, DPA, HA) | ⬜ |
 
 ---
 
@@ -41,7 +42,8 @@ column is ✅ and docs are updated).
 |---|---|
 | Repo structure (`backend/`, `frontend/`, `pos/`, `docs/`) | ✅ |
 | README.md, docs/guide.md, progress.md | ✅ |
-| docs/permissions.md, docs/adr/ | ⬜ |
+| docs/product.md (target market, editions, enterprise scope) | ✅ |
+| docs/permissions.md, docs/adr/ (ADRs 0001–0009, all open decisions closed) | ✅ |
 | `backend/go.mod`, `cmd/api`, `cmd/worker`, `cmd/migrate` | ⬜ |
 | `internal/config` (env vars + `.env` in dev) | ⬜ |
 | `internal/app` container wiring + graceful shutdown | ⬜ |
@@ -115,6 +117,9 @@ column is ✅ and docs are updated).
 | Dynamic navigation API (modules × permissions) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Sensitive permissions → audit + supervisor PIN at POS | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Separation of duties config (thresholds, initiator ≠ approver) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `approvals` module: multi-level approval engine + policies | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Branch groups / regions; role scope to branch or group | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Default role templates per [permissions.md](docs/permissions.md) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
 
 ## Phase 4 — Catalogue: products, variants, units & barcodes
 
@@ -148,7 +153,7 @@ column is ✅ and docs are updated).
 | Stocktaking / cycle counts + variance posting | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Reserved / damaged / lost stock states | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Negative stock: blocked by default, explicit tenant policy + reporting if allowed | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Valuation: weighted-average cost (FIFO vs WAC is open decision #1, guide §17) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Valuation: weighted-average cost per branch; serial actual cost ([ADR 0003](docs/adr/0003-inventory-costing-wac.md)) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Reorder alerts + low-stock report | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | `SELECT … FOR UPDATE` locking, consistent order, deadlock retry | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
 
@@ -179,7 +184,7 @@ column is ✅ and docs are updated).
 | `payments` + `payment_allocations` (split tender, many-to-many) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Quotations / sales orders (non-POS flow) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | POS screen: scanner-first, barcode lookup, search, variant pick, keyboard shortcuts | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Online POS module in back-office (`/pos`, same UI as exe, `HttpRuntime`, online-first) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| POS as a back-office nav entry (`/pos`, same UI as exe, `HttpRuntime`, online-first; cashier-only users land on `/pos`) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Browser sessions register as terminals (`device_type = browser`), own cash sessions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Held/suspended sales | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Item & sale discounts (permission + approval thresholds) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -278,6 +283,9 @@ column is ✅ and docs are updated).
 | ESC/POS printing 58/80mm (USB / :9100 / spooler); PROVISIONAL banner offline | ➖ | ➖ | ⬜ | ⬜ | ⬜ |
 | Credentials in Windows Credential Manager; no secrets in the .exe | ➖ | ➖ | ➖ | ⬜ | ⬜ |
 | Sync status indicator on POS + monitoring in back-office | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Pairing code flow + device key pair; encrypted local SQLite (DPAPI) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Signed installer, update channels (`stable`/`pilot`), minimum-version enforcement | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| "Download POS for Windows" in the POS nav entry | ➖ | ⬜ | ⬜ | ➖ | ⬜ |
 
 ## Phase 14 — Kenyan integrations
 
@@ -290,7 +298,7 @@ column is ✅ and docs are updated).
 | Status-query fallback for missing callbacks; manual reconciliation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | M-Pesa feed to POS (SSE) + branch scoping | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Never treat "STK accepted" as paid; never hold a DB tx open for it | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| **Verify current KRA eTIMS route before building** | ➖ | ➖ | ➖ | ➖ | ⬜ |
+| eTIMS route decided: OSCU per branch via adapter ([ADR 0007](docs/adr/0007-etims-route.md)) — **verify current KRA spec + integrator certification before building** | ➖ | ➖ | ➖ | ➖ | ⬜ |
 | Tax engine: categories, effective-dated rates, inclusive/exclusive (`pkg/taxcalc`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Tax snapshot per sale line; VAT-as-liability | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
 | eTIMS boundary: invoice records, submission queue, retries, reconciliation | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -313,6 +321,24 @@ column is ✅ and docs are updated).
 | Environments dev/test/staging/prod; no prod data in dev | ⬜ |
 | Pilot rollout + feedback loop | ⬜ |
 
+## Phase 16 — Enterprise capabilities
+
+| Feature | DB | API | UI | Tests | Status |
+|---|---|---|---|---|---|
+| Enforced MFA policy, session/idle policies, IP allow-list | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| SSO: OIDC + SAML 2.0, IdP group → role mapping, JIT, break-glass owner | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Scoped API keys + per-key rate limits | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Signed outbound webhooks + retries + delivery log | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| OpenAPI specs per module (`docs/api/`) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Accounting export (QuickBooks / Sage / Xero formats) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Audit-log export + plan-based retention | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Kenya DPA 2019: `privacy` module (export, erasure, consent), DPA template, ODPC registration | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Envelope encryption of tenant secrets | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Dedicated-database / private deployment option | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| HA: ≥ 2 API instances, MySQL replica, RPO ≤ 15 min / RTO ≤ 4 h drill | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
+| Observability: metrics, traces, terminal fleet dashboard | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Third-party penetration test | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+
 ---
 
 ## Change log
@@ -320,3 +346,4 @@ column is ✅ and docs are updated).
 | Date | Change |
 |---|---|
 | 2026-11-28 | Spec analysed → `docs/guide.md` + `progress.md`. Layout (`backend/` Go, `frontend/` Svelte workspace, `pos/` exe), module catalogue, normalised-name rule (first/middle/last), Kenyan-market defaults (KES, +254, counties, M-Pesa, eTIMS boundary) and the 16-phase plan defined. |
+| 2026-11-28 | **Final docs v1.0.** Added `docs/product.md` (Kenyan target market, verticals, segments, editions, enterprise capabilities, NFRs), `docs/permissions.md`, ADRs 0001–0009 closing every open decision. POS fixed as back-office nav entry `/pos` + `MauzoRetailPOS.exe`. Added Phase 16 (enterprise). |

@@ -1,17 +1,33 @@
 # Mauzo Retail — Engineering Guide
 
-Multi-tenant retail business-management platform for the Kenyan market: clothing,
-hardware and electronics shops. One codebase, three applications, one backend.
-The POS is one operational module inside the platform, not the product itself.
+**Status:** Final (v1.0, 2026-11-28)
+
+Enterprise-grade, multi-tenant retail business-management platform for the
+**Kenyan market** — clothing & fashion, hardware & building materials, and
+electronics & phone businesses, from a single shop to a multi-branch chain
+(target market and editions: [product.md](product.md)). One codebase, three
+applications, one backend. The POS is one operational module inside the
+platform, not the product itself, and ships on **two surfaces with one UI**:
+a **"POS" entry in the back-office navigation** and the Windows desktop app
+**`MauzoRetailPOS.exe`**.
 
 | App | Path | Users | Tech |
 |---|---|---|---|
 | **Platform Admin** | `frontend/apps/platform` | SaaS operators | Svelte 5 + TS (SvelteKit, static SPA) |
-| **Business Back-office** | `frontend/apps/web` | Tenant owners, managers, accountants | Svelte 5 + TS (SvelteKit, static SPA) |
-| **POS (exe + web module)** | `pos/` + `frontend/apps/pos`, `web` `/pos` | Cashiers, supervisors | Same Svelte UI on both surfaces: Wails exe (SQLite, full offline) and browser module (online-first) |
+| **Business Back-office** | `frontend/apps/web` | Tenant owners, managers, accountants, storekeepers, auditors | Svelte 5 + TS (SvelteKit, static SPA) |
+| **POS — nav module** | `frontend/apps/web` route `/pos` (sidebar entry "POS") | Cashiers, supervisors | Shared `pos-ui` screens, `HttpRuntime`, online-first |
+| **POS — desktop exe** | `pos/` + `frontend/apps/pos` → `MauzoRetailPOS.exe` | Cashiers, supervisors | Shared `pos-ui` screens, Wails v2, local SQLite, **full offline** |
 | **API + workers** | `backend/` | All of the above | Go, chi, MySQL 8, REST/JSON, SSE |
 
-Progress is tracked in [progress.md](../progress.md).
+### Documentation map
+
+| Document | Purpose |
+|---|---|
+| [product.md](product.md) | Target market, applications, editions, enterprise capabilities, scope, NFRs |
+| guide.md (this file) | Engineering rules, architecture, conventions |
+| [permissions.md](permissions.md) | Permission catalogue + default role matrix |
+| [adr/](adr/) | Architecture decision records (all §17 decisions are closed there) |
+| [progress.md](../progress.md) | Phase / feature tick-list |
 
 ---
 
@@ -61,6 +77,7 @@ mauzoRetail/
 ├── README.md
 ├── progress.md                  # ⬜🟡✅ tick-list of phases / modules / features
 ├── docs/
+│   ├── product.md               # target market, editions, enterprise scope
 │   ├── guide.md                 # this file
 │   ├── permissions.md           # permission catalogue + default role matrix
 │   ├── adr/                     # architecture decision records (NNNN-title.md)
@@ -360,7 +377,7 @@ any module afterwards.
 | `users` | `users` | `auth` | first/middle/last normalised (core) |
 | `roles` | `roles` | `users` | RBAC + branch scope (core) |
 | `registry` | `registry` | — | module enablement, nav (core) |
-| `branches` | `branches` | — | (core) |
+| `branches` | `branches` | — | branches + branch groups/regions (core) |
 | `locations` | `locations` | `branches` | shop floor, store, warehouse, damaged |
 | `terminals` | `terminals` | `branches` | device identity, heartbeat, revocation |
 | `settings` | `settings` | `tenants` | key/value + JSON-schema validation |
@@ -386,6 +403,11 @@ any module afterwards.
 | `clothing` | `clothing` | `catalog`, `inventory` | collections, size/colour profiles |
 | `hardware` | `hardware` | `catalog`, `inventory` | UoM pricing, specs |
 | `electronics` | `electronics` | `inventory` | IMEI, warranties, service records |
+| `approvals` | `approvals` | `roles` | generic multi-level approval engine + thresholds |
+| `sso` | `sso` | `auth` | OIDC / SAML identity providers per tenant (Enterprise) |
+| `integrations` | `integrations` | — | API keys (scoped), outbound webhooks, delivery log (Enterprise) |
+| `accountingexport` | `accountingexport` | `finance` | QuickBooks / Sage / Xero export formats (Enterprise) |
+| `privacy` | `privacy` | `customers` | Data Protection Act requests: export, erasure, consent, retention |
 | — | `registerall` | all | import-all guard for permission sync |
 
 `reports` and `dashboard` read across modules **through services**, so a
@@ -442,10 +464,20 @@ conditionals applies here too:
 | `WailsRuntime` | `MauzoRetailPOS.exe` | bindings → localdb, ESC/POS, sync agent — **full offline** |
 | `HttpRuntime` | back-office `/pos` module (and optionally a standalone build at `pos.<domain>`) | HTTPS API — **online-first**, never promises offline |
 
-Web POS rules:
+### POS as a navigation module (web)
 
-- The back-office shows a POS nav entry only while the `pos` module is enabled
-  and the user holds `pos.use`; it renders full-screen inside the route.
+- The back-office sidebar shows **POS** (section *Sales*) only while the `pos`
+  module is enabled and the user holds `pos.use`; disabled → "Soon"/hidden like
+  any module. Clicking it opens `/pos`, which renders the shared `pos-ui`
+  checkout full-screen (sidebar collapsed, `Esc`-safe — exit needs an explicit
+  "Close till" action).
+- Users who hold **only** `pos.use` (pure cashiers) land on `/pos` after login
+  and never see the back-office.
+- The same nav entry offers **"Download POS for Windows"** (latest signed
+  `MauzoRetailPOS.exe` installer from the update channel) to users holding
+  `terminals.terminal.manage`.
+
+Web POS rules:
 - A browser session registers as a terminal with `device_type = browser` —
   its own cash sessions, heartbeat and revocation, like any other device.
 - Browser printing goes through the browser print dialog or a networked receipt
@@ -476,6 +508,14 @@ Web POS rules:
 - Device security: registered per tenant+branch, revocable, credentials in
   Windows Credential Manager, re-auth after configurable idle. **No API secrets
   in the .exe.**
+- Distribution: signed MSI/NSIS installer (per-machine), Authenticode-signed
+  binary, staged update channels (`stable`, `pilot`) with server-enforced
+  minimum version; the terminal reports its version in every heartbeat.
+- Pairing: an admin creates a terminal in the back-office → one-time pairing
+  code (10 min TTL) → entered in the exe → device key pair generated locally,
+  public key registered. Revocation invalidates the device key immediately.
+- Local SQLite is encrypted at rest (key sealed with Windows DPAPI) and holds
+  only the terminal's branch data.
 
 ---
 
@@ -603,20 +643,44 @@ return → session close → offline sale → sync → device revoke.
 
 ---
 
-## 17. Open decisions (record as ADRs before building the feature)
+## 17. Architecture decisions (closed)
 
-| # | Decision | Options |
-|---|---|---|
-| 1 | Inventory costing | Weighted average (default, simpler) vs FIFO cost layers |
-| 2 | Credit sales | On by default vs manager approval + assigned limit only |
-| 3 | Offline selling scope | Allocated stock for all products vs restricted product set |
-| 4 | Branch pricing | Tenant-wide prices + optional branch overrides (default) |
-| 5 | eTIMS route | Which KRA integration path — verify current requirements first |
+All previously open decisions are decided. Each is a tenant setting/workflow
+rule where noted, with the default fixed below.
 
-Each is a tenant setting/workflow rule in code, not a compile-time choice — but
-the **default** must be picked here.
+| # | Decision | Default | ADR |
+|---|---|---|---|
+| 1 | Architecture | Modular monolith (Go) + MySQL 8, separate worker, separate POS module | [0001](adr/0001-modular-monolith.md) |
+| 2 | POS delivery | One UI, two surfaces: back-office nav `/pos` + `MauzoRetailPOS.exe` | [0002](adr/0002-pos-nav-and-exe.md) |
+| 3 | Inventory costing | **Weighted-average cost**, per product/variant per branch; FIFO not offered in v1 | [0003](adr/0003-inventory-costing-wac.md) |
+| 4 | Credit sales | **Off per customer until a limit is assigned**; assigning/raising limits needs `customers.credit.approve` | [0004](adr/0004-credit-sales.md) |
+| 5 | Offline selling scope | **All active products, within terminal allocation**; tenant may restrict to a product set | [0005](adr/0005-offline-allocation.md) |
+| 6 | Branch pricing | **Tenant-wide price lists + optional branch overrides** | [0006](adr/0006-branch-pricing.md) |
+| 7 | eTIMS route | **OSCU (system-to-system) per branch from the server**, behind an `etims.Adapter`; offline sales fiscalised on sync | [0007](adr/0007-etims-route.md) |
+| 8 | Enterprise identity | Local auth + MFA for all; OIDC/SAML SSO for Enterprise; SCIM later | [0008](adr/0008-enterprise-identity.md) |
+| 9 | Data protection & hosting | Kenya DPA 2019 processor model; multi-tenant SaaS default, dedicated DB for Enterprise | [0009](adr/0009-data-protection-hosting.md) |
 
-## 18. Contributing workflow
+New significant decisions get the next ADR number before the feature is built.
+
+## 18. Enterprise engineering requirements
+
+These apply to every module; a feature is not done until it meets them.
+
+| Area | Requirement |
+|---|---|
+| Organisation | `branch_groups` (regions) above branches; role assignments may scope to a branch **or** a group; reports roll up branch → group → tenant |
+| Approvals | High-risk actions go through the `approvals` module (request → approve/reject → execute), tenant-configured thresholds and levels, initiator ≠ approver, full audit |
+| Audit | Every mutation on money, stock, permissions, settings, integrations and devices writes `audit_logs` (actor, tenant, branch, terminal, IP, request ID, before/after JSON). Exportable; retention per plan; never editable |
+| Identity | Enforce-MFA tenant policy; session lifetime + idle timeout settings; IP allow-list (Enterprise); SSO via OIDC/SAML maps IdP groups → roles; local break-glass owner account always kept |
+| API & webhooks | Scoped API keys (hashed, prefix-visible, expiring), per-key rate limits; webhooks signed with HMAC-SHA256, retried with backoff, delivery log; OpenAPI spec per module in `docs/api/` |
+| Data protection | Customer PII fields classified; data-subject export/erasure (anonymise person fields, keep financial records); consent flags for marketing SMS; secrets encrypted with per-tenant data keys (envelope encryption) |
+| Availability | Stateless API behind a load balancer (≥ 2 instances), MySQL primary + replica, read models may use the replica; backups every 15 min (binlog) + daily full; restore drill each quarter |
+| Performance | POS lookup p95 < 150 ms, sale completion p95 < 500 ms, back-office list p95 < 800 ms at 100k SKUs / 200 terminals per tenant — load-tested before each release |
+| Observability | slog JSON + request ID, Prometheus metrics, OpenTelemetry traces, error tracking, terminal fleet dashboard (version, last heartbeat, queue depth) |
+| Release | Semantic versioning; API backwards-compatible within `/v1`; POS minimum version enforced server-side; DB migrations expand → migrate → contract |
+| Security | OWASP ASVS L2; tenant/branch isolation tests in CI; dependency scanning; annual third-party penetration test |
+
+## 19. Contributing workflow
 
 1. Pick the next unchecked item in [progress.md](../progress.md), mark it 🟡.
 2. Build it end to end: migration → model/repo → service (+tests) →
