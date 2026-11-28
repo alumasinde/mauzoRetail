@@ -20,6 +20,16 @@ type Tenant struct {
 	Status        string     `db:"status"`
 	SuspendedAt   *time.Time `db:"suspended_at"`
 	SuspendReason *string    `db:"suspend_reason"`
-	CreatedAt     time.Time  `db:"created_at"`
-	UpdatedAt     time.Time  `db:"updated_at"`
+
+	// Onboarding + business-profile fields (Phase 2).
+	BusinessType   *string    `db:"business_type"`
+	CountyID       *uint64    `db:"county_id"`
+	KRAPin         *string    `db:"kra_pin"`
+	VATRegistered  bool       `db:"vat_registered"`
+	Address        *string    `db:"address"`
+	OnboardingStep int        `db:"onboarding_step"`
+	OnboardedAt    *time.Time `db:"onboarded_at"`
+
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
 }

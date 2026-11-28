@@ -120,7 +120,17 @@ func (templateAccess) LoadAccess(_ context.Context, _, _ uint64, role string, al
 	if tmpl.Locked {
 		perms = authz.AllOf()
 	}
-	return identity.Access{Perms: perms, Modules: modules.All(), AllBranches: allBranches}, nil
+	return identity.Access{Perms: perms, Modules: allModules(), AllBranches: allBranches}, nil
+}
+
+// allModules returns every known module enabled — used by templateAccess until
+// the roles/registry loader computes the real effective set.
+func allModules() map[string]bool {
+	out := map[string]bool{}
+	for _, c := range modules.Codes() {
+		out[c] = true
+	}
+	return out
 }
 
 // SupportAccess is the read-only access a support session gets inside a
@@ -134,7 +144,7 @@ func SupportAccess() identity.Access {
 	}
 	return identity.Access{
 		Perms:       authz.NewSet(views...),
-		Modules:     modules.All(),
+		Modules:     allModules(),
 		AllBranches: true,
 	}
 }
@@ -217,6 +227,10 @@ func NewService(cfg config.Config, deps ServiceDeps) *Service {
 		access:      access,
 	}
 }
+
+// SetAccess swaps the AccessLoader after construction — the container builds
+// auth before the roles/registry services that implement the real loader.
+func (s *Service) SetAccess(a AccessLoader) { s.access = a }
 
 func metaFromRequest(r *http.Request) RequestMeta {
 	return RequestMeta{IP: r.RemoteAddr, UserAgent: r.UserAgent()}

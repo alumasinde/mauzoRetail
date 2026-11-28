@@ -23,7 +23,9 @@ func NewRepo(conn *sqlx.DB) *Repo {
 }
 
 const tenantCols = `id, public_id, name, slug, email, phone, status,
-	suspended_at, suspend_reason, created_at, updated_at`
+	suspended_at, suspend_reason, business_type, county_id, kra_pin,
+	vat_registered, address, onboarding_step, onboarded_at,
+	created_at, updated_at`
 
 // Create inserts a tenant.
 func (r *Repo) Create(ctx context.Context, t *Tenant) error {
@@ -136,4 +138,34 @@ func (r *Repo) ByID(ctx context.Context, id uint64) (Tenant, error) {
 	err := r.db.GetContext(ctx, &t,
 		`SELECT `+tenantCols+` FROM tenants WHERE id = ?`, id)
 	return t, err
+}
+
+// SetBusinessType records which business-type profile was applied.
+func (r *Repo) SetBusinessType(ctx context.Context, tenantID uint64, code string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET business_type = ? WHERE id = ?`, code, tenantID)
+	return err
+}
+
+// SetBusinessFields stores the onboarding step-1 business details.
+func (r *Repo) SetBusinessFields(ctx context.Context, tenantID uint64, name string,
+	kraPin, address *string, countyID *uint64, vat bool) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET name = ?, kra_pin = ?, address = ?, county_id = ?, vat_registered = ? WHERE id = ?`,
+		name, kraPin, address, countyID, vat, tenantID)
+	return err
+}
+
+// AdvanceOnboarding moves the wizard marker forward (never backwards).
+func (r *Repo) AdvanceOnboarding(ctx context.Context, tenantID uint64, step int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET onboarding_step = GREATEST(onboarding_step, ?) WHERE id = ?`, step, tenantID)
+	return err
+}
+
+// CompleteOnboarding stamps the tenant as fully onboarded.
+func (r *Repo) CompleteOnboarding(ctx context.Context, tenantID uint64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenants SET onboarded_at = CURRENT_TIMESTAMP(3) WHERE id = ?`, tenantID)
+	return err
 }

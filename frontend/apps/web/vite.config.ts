@@ -10,6 +10,15 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Pre-transform the shell + hot routes at boot so the first page hit
+    // doesn't pay the cold Svelte-compile cost for the whole graph.
+    warmup: {
+      clientFiles: [
+        './src/routes/+layout.svelte',
+        './src/routes/**/+page.svelte',
+        './src/lib/catalog/*.svelte',
+      ],
+    },
     // Same-origin in dev: the browser calls /api, Vite forwards to Go.
     proxy: {
       '/api': api,

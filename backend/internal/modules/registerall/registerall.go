@@ -7,8 +7,34 @@
 package registerall
 
 import (
-	// Phase 1+: _ "mauzoretail/internal/modules/tenants" etc.
-	// Until a module registers permissions there is nothing to complete, so
-	// authz.MarkComplete is intentionally not called yet.
-	_ "mauzoretail/internal/core/authz"
+	"mauzoretail/internal/core/authz"
+
+	// Phase 1 — identity, tenancy, audit.
+	_ "mauzoretail/internal/modules/audit"
+	_ "mauzoretail/internal/modules/auth"
+	_ "mauzoretail/internal/modules/supportaccess"
+	_ "mauzoretail/internal/modules/system"
+	_ "mauzoretail/internal/modules/tenants"
+	_ "mauzoretail/internal/modules/users"
+
+	// Phase 2 — profiles, plans, org & onboarding.
+	_ "mauzoretail/internal/modules/branches"
+	_ "mauzoretail/internal/modules/businesstypes"
+	_ "mauzoretail/internal/modules/locations"
+	_ "mauzoretail/internal/modules/onboarding"
+	_ "mauzoretail/internal/modules/registry"
+	_ "mauzoretail/internal/modules/settings"
+	_ "mauzoretail/internal/modules/subscriptions"
+	_ "mauzoretail/internal/modules/terminals"
+
+	// Phase 3 — RBAC.
+	_ "mauzoretail/internal/modules/approvals"
+	_ "mauzoretail/internal/modules/roles"
+
+	// Phase 4 — catalogue.
+	_ "mauzoretail/internal/modules/catalog"
 )
+
+// init marks the permission registry complete: every module above has run its
+// own init() first, so boot-time syncs may safely write to the database.
+func init() { authz.MarkComplete() }

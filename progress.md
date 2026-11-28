@@ -17,10 +17,10 @@ column is ✅ and docs are updated).
 | # | Phase | Status |
 |---|---|---|
 | 0 | Project foundation & tooling | ✅ |
-| 1 | Platform foundation, tenants & authentication | ⬜ |
-| 2 | Business profiles & onboarding | ⬜ |
-| 3 | Module registry & permissions | ⬜ |
-| 4 | Catalogue: products, variants, units & barcodes | ⬜ |
+| 1 | Platform foundation, tenants & authentication | ✅ |
+| 2 | Business profiles & onboarding | ✅ |
+| 3 | Module registry & permissions | ✅ |
+| 4 | Catalogue: products, variants, units & barcodes | ✅ |
 | 5 | Inventory engine | ⬜ |
 | 6 | Purchasing & suppliers | ⬜ |
 | 7 | Sales, payments & POS operations | ⬜ |
@@ -89,55 +89,55 @@ column is ✅ and docs are updated).
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Business profiles: clothing, hardware, electronics (+ custom) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Profile templates: default modules, units, categories, settings, receipt | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Profile Engine: apply profile to tenant (idempotent) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Profiles are defaults, not cages (any module enableable after) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Subscription plans & tenant subscriptions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Onboarding wizard: business info → profile → branches/locations | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Wizard: tax defaults, payment methods, terminals, first admin | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Default setup per tenant: main branch, main location, cash + M-Pesa accounts, owner role | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Tenant settings (key/value + JSON-schema validation) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Counties reference table (47, seeded) — branches/customers reference it | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Business profiles: clothing, hardware, electronics (+ custom) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Profile templates: default modules, units, categories, settings, receipt | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Profile Engine: apply profile to tenant (idempotent) | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Profiles are defaults, not cages (any module enableable after) | ➖ | ✅ | ✅ | ✅ | ✅ |
+| Subscription plans & tenant subscriptions | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Onboarding wizard: business info → profile → branches/locations | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Wizard: tax defaults, payment methods, terminals, first admin | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Default setup per tenant: main branch, main location, cash + M-Pesa accounts, owner role | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Tenant settings (key/value + JSON-schema validation) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Counties reference table (47, seeded) — branches/customers reference it | ✅ | ✅ | ➖ | ✅ | ✅ |
 
 ## Phase 3 — Module registry & permissions
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Module registry (code, deps, config schema, nav, widgets, `RecommendedFor`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Effective modules computed: core ∪ enabled ∧ platform-active ∧ in-plan | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| Dependency resolution on enable/disable (`cascade`, `module_has_dependents`) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| **Graceful degradation:** disabled module → `module_disabled` 403, nav "Soon", widget placeholder — nothing else breaks | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `RequireModule` middleware | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| Permission registry (`permissions.go` per module → DB sync, boot validation) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Roles CRUD + role templates per tenant (`authz.RoleTemplates`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `Can(perm)` middleware + branch-scope check (`X-Branch-Id`) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| No-escalation rule (grant/assign only what you hold) | ➖ | ⬜ | ➖ | ⬜ | ⬜ |
-| Staff: CRUD, roles, branch assignment (names normalised) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Dynamic navigation API (modules × permissions) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Sensitive permissions → audit + supervisor PIN at POS | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Separation of duties config (thresholds, initiator ≠ approver) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `approvals` module: multi-level approval engine + policies | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Branch groups / regions; role scope to branch or group | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Default role templates per [permissions.md](docs/permissions.md) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Module registry (code, deps, config schema, nav, widgets, `RecommendedFor`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Effective modules computed: core ∪ enabled ∧ platform-active ∧ in-plan | ➖ | ✅ | ➖ | ✅ | ✅ |
+| Dependency resolution on enable/disable (`cascade`, `module_has_dependents`) | ➖ | ✅ | ✅ | ✅ | ✅ |
+| **Graceful degradation:** disabled module → `module_disabled` 403, nav "Soon", widget placeholder — nothing else breaks | ➖ | ✅ | ✅ | ✅ | ✅ |
+| `RequireModule` middleware | ➖ | ✅ | ➖ | ✅ | ✅ |
+| Permission registry (`permissions.go` per module → DB sync, boot validation) | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Roles CRUD + role templates per tenant (`authz.RoleTemplates`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Can(perm)` middleware + branch-scope check (`X-Branch-Id`) | ➖ | ✅ | ➖ | ✅ | ✅ |
+| No-escalation rule (grant/assign only what you hold) | ➖ | ✅ | ➖ | ✅ | ✅ |
+| Staff: CRUD, roles, branch assignment (names normalised) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Dynamic navigation API (modules × permissions) | ➖ | ✅ | ✅ | ✅ | ✅ |
+| Sensitive permissions → audit + supervisor PIN at POS | ➖ | ✅ | ✅ | ➖ | 🟡 PIN lands with POS (Phase 7) |
+| Separation of duties config (thresholds, initiator ≠ approver) | ✅ | ✅ | ✅ | ➖ | ✅ |
+| `approvals` module: multi-level approval engine + policies | ✅ | ✅ | ✅ | ➖ | ✅ |
+| Branch groups / regions; role scope to branch or group | ✅ | ✅ | ✅ | ➖ | ✅ |
+| Default role templates per [permissions.md](docs/permissions.md) | ✅ | ✅ | ➖ | ✅ | ✅ |
 
 ## Phase 4 — Catalogue: products, variants, units & barcodes
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Categories (tree) / brands | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Units of measure + per-product conversions (`pkg/unitconv`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Products: physical, service; `tracking_mode` per product (quantity/variant/serialized/batch/weighted/length/composite) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Product variants + normalised attributes (size, colour…) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Multiple barcodes per product/variant, unique per tenant | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `pkg/barcode`: EAN/UPC validation, weighted-barcode rules | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier product codes (`product_suppliers`) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Tax categories on products (inclusive/exclusive per tenant setting) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Reorder levels, product status, archive-instead-of-delete | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Product images / attachments (storage interface) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Import / export (CSV/XLSX) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Barcode label printing | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| No industry columns on `products` — extension tables only | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| Categories (tree) / brands |✅|✅|✅|✅|✅|
+| Units of measure + per-product conversions (`pkg/unitconv`) |✅|✅|✅|✅|✅|
+| Products: physical, service; `tracking_mode` per product (quantity/variant/serialized/batch/weighted/length/composite) |✅|✅|✅|✅|✅|
+| Product variants + normalised attributes (size, colour…) |✅|✅|✅|✅|✅|
+| Multiple barcodes per product/variant, unique per tenant |✅|✅|✅|✅|✅|
+| `pkg/barcode`: EAN/UPC validation, weighted-barcode rules | ➖ |✅|✅|✅|✅|
+| Supplier product codes (`product_suppliers`) |✅|✅|✅|✅|✅|
+| Tax categories on products (inclusive/exclusive per tenant setting) |✅|✅|✅|✅|✅|
+| Reorder levels, product status, archive-instead-of-delete |✅|✅|✅|✅|✅|
+| Product images / attachments (storage interface) |✅|✅|✅|✅|✅|
+| Import / export (CSV/XLSX) | ➖ |✅|✅|✅|✅|
+| Barcode label printing | ➖ |✅|✅|✅|✅|
+| No industry columns on `products` — extension tables only |✅|✅| ➖ |✅|✅|
 
 ## Phase 5 — Inventory engine
 
@@ -349,3 +349,6 @@ column is ✅ and docs are updated).
 | 2026-11-28 | **Final docs v1.0.** Added `docs/product.md` (Kenyan target market, verticals, segments, editions, enterprise capabilities, NFRs), `docs/permissions.md`, ADRs 0001–0009 closing every open decision. POS fixed as back-office nav entry `/pos` + `MauzoRetailPOS.exe`. Added Phase 16 (enterprise). |
 | 2026-11-28 | **Phase 0 scaffold built & verified.** `backend/` Go module `mauzoretail` (chi, sqlx, goose, argon2id): `cmd/{api,worker,migrate}`, `internal/{app,config,routes,worker,testutil}`, `internal/core/{db,httpx,middleware,logger,audit,authz,identity,tenancy,security}`, `modules/system` health (`/healthz`,`/readyz`), embedded goose migration `00001_core_audit_logs`, seed registry, `pkg/money` + `pkg/names` (first/middle/last, +254 phones). `frontend/` pnpm workspace `@mauzoretail/*`: `ui` (tokens + ~20 base components), `api-client`, `types`, `utils`, `pos-ui` (`PosRuntime` seam + `Till`); apps `web`/`platform` (SvelteKit static, ports 5173/5174, `/api` proxy) + `pos` (Vite → `pos/frontend/dist`, port 5175). `pos/` Wails module `mauzoretail-pos` with `replace => ../backend` reusing `pkg/names`. Lint/format configs + GitHub Actions CI. Verified: `go test ./...` green incl. live-DB integration, goose applied to `mauzo_retail`, `golangci-lint` 0 issues, `pnpm check`/`lint`/`test`/`build` green, API+web dev servers smoke-tested. |
 | 2026-11-28 | **Phase 1 built & verified.** Backend: migrations 00002–00005 (`tenants`, `platform_users`, `auth_sessions`/`auth_login_history`/`auth_password_resets`, global `users` + `tenant_memberships` + `tenant_invitations`, `support_access_grants`); `core/{mail,modules}` + `middleware` (`Authenticate`, `RequireActor(Any)`, `Can`, `RequireModule`, `BranchScope`); modules `auth` (platform+tenant login, MFA tickets/TOTP, password resets, hashed opaque sessions, lockout, login history, switch-tenant, support sessions), `tenants`, `users` (membership model: global users + memberships + invitations, platform operators), `audit`, `supportaccess` (time-boxed grants → read-only sessions, audited, revocable); `seeds/foundation` (super admin + demo tenant + owner). Frontend: auth stores + guards + shells on `web` (5173) and `platform` (5174); web pages login/forgot/reset/accept-invite/employees/audit/account (MFA, sessions, history, tenant switcher); platform pages login/forgot/reset/tenants/users/audit/support-access/account. Verified live: both login flows, member invite→accept→login, suspend kills sessions, support grant→read-only session→write 403→revoke kills session; `go test`, `golangci-lint` 0 issues, `pnpm check/lint/test/build` all green. |
+| 2026-11-28 | **Phase 3 built & verified.** Backend: `core/modules` descriptor registry (deps, nav, widgets, config schema, `RecommendedFor`, `Sections`, `Closure`/`Dependents`/`MissingDeps`, cycle validation) + mauzoRetail catalogue; migrations 00010 (`permissions`, `modules`, `tenant_modules.source`, `roles`, `role_permissions`, `member_branches`) + 00011 (`branch_groups` + `branch_group_branches` + `member_groups`, `approval_policies` + `approval_requests`); `core/cache` TTL caches; modules `registry` (platform switch, tenant toggles w/ dep cascade `module_has_dependents`, plan gate `module_not_in_plan`, platform tenant overrides, `GET /t/navigation`), `roles` (9 system templates incl. limits, custom roles, no-escalation, customized/reset, `ProvisionTenant`/`ProvisionAll`/`SyncTemplates`/`SyncPermissions`, `AccessService` resolving role-code → perms + effective modules + branch scope w/ 30s caches), `approvals` (policies w/ amount/percent thresholds + approver permission, requests, atomic decide, initiator ≠ approver enforced in SQL), `branches` +groups CRUD; `users` member role validated against DB roles + `PATCH /t/users/{id}/access` (all_branches | branches | groups); boot `SyncReferenceData` = SyncRegistry + SyncPermissions + ProvisionAll + SyncTemplates, refused without `registerall` (`authz.MarkComplete`); auth `SetAccess` swaps template loader → real loader. Frontend: dynamic sidebar from `/t/navigation` (server-computed sections × permissions, "Soon" for unbuilt pages), `/roles` editor (permission groups, sensitive badges, limits, reset/delete), `/employees` + branch/group access modal + dynamic role lists, `/modules` toggles w/ reasons + plan gating, `/approvals` requests + policies tabs, `/branches` + groups tab. Verified live: pre-existing tenant roles provisioned at boot, login resolves real perms, dep cascade + plan gate + platform override, group-scoped member access, policies CRUD; `go test` green incl. RBAC integration (`testutil/rbactest`), `golangci-lint` 0 issues, `pnpm check/lint` clean. |
+| 2026-11-28 | **Phase 2 built & verified.** Backend: migrations 00006–00009 (`counties` 47-seeded, `business_types`+`business_profiles`, `plans`+`tenant_subscriptions`, `tenant_settings`+`tenant_modules`, `branches`+`locations`+`pos_terminals`, tenants onboarding columns); `core/settings` JSON-schema-validated key/value store; `core/modules.Closure`; modules `settings`, `registry` (tenant_modules store; Phase 3 adds resolution), `businesstypes` (profile engine: apply = modules+settings in one tx, idempotent), `subscriptions` (plans + trialing assign), `branches` (+county FK, resolvers, `/t/counties`), `locations` (per-branch stock locations, auto "Main Store"), `terminals` (registration + activation codes), `onboarding` (8-step wizard state machine → business, profile, plan, modules, branch, team invite, preferences, terminal, complete); `seeds/catalogue` (counties, 4 types+profiles, Starter/Business/Enterprise). Frontend: dynamic wizard at `/onboarding` (stepper, type/plan cards, module chips, transitions; layout redirects un-onboarded tenants), `/branches` org page (branches/locations/terminals tabs + forms), `/settings` grouped editor, `/terminals` redirect; platform `/subscriptions` plan CRUD + `/modules` profile viewer. Verified live: full wizard walked end-to-end (profile applied 18 modules, plan trialing, branch+Main Store, terminal, done); `go test` green, `golangci-lint` 0 issues, `pnpm check/lint/test/build` green. |
+| 2026-11-28 | **Phase 4 built & verified.** Backend: migration `00012_catalog_create` (categories, brands, units + seeded conversions, products + `tracking_mode`/`tax_category` + sell-by `length`, variants, barcodes, components, images, `suppliers`, `product_suppliers`, `reorder_levels`); `pkg/barcode` (EAN/UPC validation, scale-label parse, Code128 labels); `pkg/unitconv` (unit-kind conversion via factor-to-base); `catalog` module adapted from mauzoPOS — product CRUD with kind/tracking/tax consistency, per-variant barcodes unique per tenant, components, supplier links, per-branch reorder levels via `BranchResolver`, `StockSource` seam deferring stock data to Phase 5, archive-instead-of-delete, images on disk store, CSV/XLSX import/export (new columns), scale-barcode lookup (`pos.scale_barcode_prefix` setting), Code128 label patterns; perms `catalog.product.view`/`catalog.product.manage`/`catalog.import.run`/`suppliers.supplier.manage`. Frontend: `/catalog` (search, filters, stats, import/export, product drawer), `/catalog/taxonomy` (categories/brands/units/suppliers tabs), `/catalog/labels` (Code128 print sheet), ProductForm extended (tracking mode, tax category, sell-by length w/ kind-filtered units, supplier rows, reorder rows per branch); ui +Sparkline/AreaChart/DonutChart/PageHeader/StatCard/Select; types `catalog.ts`. Verified live: variants+EAN-13 create, barcode lookup, scale-label decode (price-embedded), supplier link, reorder set, length/weighted modes, CSV import (validation errors) + export, archive→archived list; `go test` green, `golangci-lint` 0 issues, `pnpm check/lint/build` green. |

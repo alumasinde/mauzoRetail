@@ -29,17 +29,37 @@ type SessionRevoker interface {
 	RevokeForTenantUser(ctx context.Context, tenantID, userID uint64) error
 }
 
+// RoleChecker resolves a tenant role code (modules/roles).
+type RoleChecker interface {
+	RoleIDByCode(ctx context.Context, tenantID uint64, code string) (uint64, error)
+}
+
+// AccessInvalidator drops a member's cached branch access (modules/roles).
+type AccessInvalidator interface {
+	InvalidateUser(userID uint64)
+}
+
+// BranchSource resolves branch and group public ids within a tenant
+// (modules/branches).
+type BranchSource interface {
+	BranchByPublicID(ctx context.Context, tenantID uint64, publicID string) (uint64, error)
+	GroupIDByPublicID(ctx context.Context, tenantID uint64, publicID string) (uint64, error)
+}
+
 // MemberService owns tenant staff business rules: memberships and invitations.
 type MemberService struct {
-	conn    *sqlx.DB
-	users   *UserRepo
-	members *MembershipRepo
-	invites *InvitationRepo
-	revoker SessionRevoker
-	mailer  mail.Mailer
-	params  security.Argon2Params
-	appName string
-	webURL  string
+	conn     *sqlx.DB
+	users    *UserRepo
+	members  *MembershipRepo
+	invites  *InvitationRepo
+	revoker  SessionRevoker
+	mailer   mail.Mailer
+	params   security.Argon2Params
+	appName  string
+	webURL   string
+	roles    RoleChecker
+	access   AccessInvalidator
+	branches BranchSource
 }
 
 // MemberDeps bundles what MemberService needs.
@@ -63,9 +83,32 @@ func NewMemberService(conn *sqlx.DB, deps MemberDeps) *MemberService {
 	}
 }
 
-// ListMembers returns the tenant's staff page.
+// SetRBAC wires the roles/branch collaborators — the container builds members
+// before the RBAC services, so they arrive via this setter.
+func (s *MemberService) SetRBAC(roles RoleChecker, access AccessInvalidator, br BranchSource) {
+	s.roles, s.access, s.branches = roles, access, br
+}
+
+// ListMembers returns the tenant's staff page with each member's branch ids
+// filled for scoped members.
 func (s *MemberService) ListMembers(ctx context.Context, tenantID uint64, query string, p httpx.Page) ([]MemberView, int, error) {
-	return s.members.ListMembers(ctx, tenantID, query, p)
+	list, total, err := s.members.ListMembers(ctx, tenantID, query, p)
+	if err != nil {
+		return nil, 0, err
+	}
+	scoped, err := s.members.BranchAccess(ctx, tenantID)
+	if err != nil {
+		return nil, 0, err
+	}
+	groups, err := s.members.GroupAccess(ctx, tenantID)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range list {
+		list[i].BranchIDs = scoped[list[i].UserID]
+		list[i].GroupIDs = groups[list[i].UserID]
+	}
+	return list, total, nil
 }
 
 // ListInvitations returns the tenant's invitations page.
@@ -76,12 +119,18 @@ func (s *MemberService) ListInvitations(ctx context.Context, tenantID uint64, p 
 // validAssignableRole guards role codes on invitations and role changes. Owner
 // is never assignable — the founding owner membership is created at
 // onboarding (Phase 2), not invited.
-func validAssignableRole(code string) bool {
+// validAssignableRole reports whether code is a real tenant role and may be
+// handed out — the locked owner role is created once at onboarding.
+func (s *MemberService) validAssignableRole(ctx context.Context, tenantID uint64, code string) bool {
 	if code == authz.RoleOwner {
 		return false
 	}
-	_, ok := authz.Template(code)
-	return ok
+	if s.roles == nil {
+		_, ok := authz.Template(code)
+		return ok
+	}
+	_, err := s.roles.RoleIDByCode(ctx, tenantID, code)
+	return err == nil
 }
 
 // Invite creates a pending invitation and emails the link. The target must not
@@ -91,7 +140,7 @@ func (s *MemberService) Invite(ctx context.Context, tenantID uint64, inviter Inv
 	if _, err := netmail.ParseAddress(email); err != nil {
 		return nil, ErrInvalidEmail
 	}
-	if !validAssignableRole(req.Role) {
+	if !s.validAssignableRole(ctx, tenantID, req.Role) {
 		return nil, ErrInvalidRole
 	}
 	pn, err := names.Normalise(req.FirstName, req.MiddleName, req.LastName)
@@ -278,7 +327,7 @@ func (s *MemberService) liveInvitation(ctx context.Context, token string) (Invit
 // user public id. Owner memberships and the owner role are untouchable; the
 // actor may not edit themselves.
 func (s *MemberService) SetMemberRole(ctx context.Context, tenantID uint64, userPublicID string, actorUserID uint64, role string) (Membership, error) {
-	if !validAssignableRole(role) {
+	if !s.validAssignableRole(ctx, tenantID, role) {
 		return Membership{}, ErrInvalidRole
 	}
 	m, err := s.members.ByUserPublicID(ctx, tenantID, userPublicID)
@@ -340,6 +389,72 @@ func (s *MemberService) SetMemberStatus(ctx context.Context, tenantID uint64, us
 		if err := s.revoker.RevokeForTenantUser(ctx, tenantID, m.UserID); err != nil {
 			return Membership{}, err
 		}
+	}
+	return s.members.ByID(ctx, m.ID)
+}
+
+// MemberAccessRequest is the branch-scope update for a member.
+type MemberAccessRequest struct {
+	AllBranches bool     `json:"all_branches"`
+	BranchIDs   []string `json:"branch_ids"` // branch public ids when AllBranches is false
+	GroupIDs    []string `json:"group_ids"`  // branch-group public ids
+}
+
+// SetMemberAccess updates a member's branch scope: all branches, or an
+// explicit list resolved from public ids. The member's cached access is
+// invalidated so the change applies on their next request.
+func (s *MemberService) SetMemberAccess(ctx context.Context, tenantID uint64, userPublicID string, _ uint64, req MemberAccessRequest) (Membership, error) {
+	m, err := s.members.ByUserPublicID(ctx, tenantID, userPublicID)
+	if db.IsNotFound(err) {
+		return Membership{}, ErrMemberNotFound
+	}
+	if err != nil {
+		return Membership{}, err
+	}
+	ids := []uint64{}
+	gids := []uint64{}
+	if !req.AllBranches {
+		if s.branches == nil {
+			return Membership{}, httpx.ErrValidation.WithDetails(map[string]any{"all_branches": "required"})
+		}
+		if len(req.BranchIDs) == 0 && len(req.GroupIDs) == 0 {
+			return Membership{}, httpx.ErrValidation.WithDetails(map[string]any{"branch_ids": "branch_ids or group_ids required when all_branches is false"})
+		}
+		seen := map[uint64]bool{}
+		for _, pid := range req.BranchIDs {
+			id, err := s.branches.BranchByPublicID(ctx, tenantID, pid)
+			if err != nil {
+				return Membership{}, httpx.ErrValidation.WithDetails(map[string]any{"branch_ids": "unknown branch " + pid})
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			ids = append(ids, id)
+		}
+		for _, pid := range req.GroupIDs {
+			id, err := s.branches.GroupIDByPublicID(ctx, tenantID, pid)
+			if err != nil {
+				return Membership{}, httpx.ErrValidation.WithDetails(map[string]any{"group_ids": "unknown group " + pid})
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			gids = append(gids, id)
+		}
+	}
+	if err := s.members.SetAllBranches(ctx, m.ID, req.AllBranches); err != nil {
+		return Membership{}, err
+	}
+	if err := s.members.SetBranches(ctx, tenantID, m.UserID, ids); err != nil {
+		return Membership{}, err
+	}
+	if err := s.members.SetGroups(ctx, tenantID, m.UserID, gids); err != nil {
+		return Membership{}, err
+	}
+	if s.access != nil {
+		s.access.InvalidateUser(m.UserID)
 	}
 	return s.members.ByID(ctx, m.ID)
 }

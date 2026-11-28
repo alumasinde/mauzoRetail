@@ -4,24 +4,17 @@
   import type { Column } from '@mauzoretail/ui';
   import type { Invitation, Member } from '@mauzoretail/types';
   import { onMount } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { api } from '#lib/api.ts';
   import { auth } from '#lib/auth.svelte.ts';
-
-  const ROLES: { code: string; label: string }[] = [
-    { code: 'admin', label: 'Administrator' },
-    { code: 'branch_manager', label: 'Branch manager' },
-    { code: 'supervisor', label: 'Supervisor' },
-    { code: 'cashier', label: 'Cashier' },
-    { code: 'storekeeper', label: 'Storekeeper' },
-    { code: 'purchasing_officer', label: 'Purchasing officer' },
-    { code: 'accountant', label: 'Accountant' },
-    { code: 'auditor', label: 'Auditor' },
-  ];
+  import { rbac, type Role, type BranchGroup } from '#lib/rbac.ts';
+  import type { Branch } from '#lib/onboarding.ts';
 
   const memberCols: Column[] = [
     { key: 'name', label: 'Name' },
     { key: 'email', label: 'Email' },
     { key: 'role', label: 'Role' },
+    { key: 'scope', label: 'Branch access' },
     { key: 'status', label: 'Status' },
     { key: 'last_login_at', label: 'Last sign-in' },
     { key: 'actions', label: '', align: 'right' },
@@ -37,6 +30,9 @@
 
   let members = $state<Member[]>([]);
   let invitations = $state<Invitation[]>([]);
+  let roles = $state<Role[]>([]);
+  let branches = $state<Branch[]>([]);
+  let groups = $state<BranchGroup[]>([]);
   let loading = $state(true);
   let canManage = $derived(auth.can('users.user.manage'));
 
@@ -48,17 +44,33 @@
   let invRole = $state('cashier');
   let inviting = $state(false);
 
+  // Branch-access editor state.
+  let accessMember = $state<Member | null>(null);
+  let accAll = $state(true);
+  let accBranches = new SvelteSet<string>();
+  let accGroups = new SvelteSet<string>();
+  let savingAccess = $state(false);
+
+  const assignableRoles = $derived(roles.filter((r) => r.code !== 'owner'));
+
   onMount(load);
 
   async function load() {
     loading = true;
     try {
-      const [m, i] = await Promise.all([
+      const [m, i, r] = await Promise.all([
         api.list<Member>('/api/v1/t/users'),
         api.list<Invitation>('/api/v1/t/users/invitations'),
+        rbac.roles(),
       ]);
       members = m.data;
       invitations = i.data;
+      roles = r;
+      if (canManage) {
+        const [b, g] = await Promise.all([api.list<Branch>('/api/v1/t/branches'), rbac.groups()]);
+        branches = b.data;
+        groups = g;
+      }
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not load staff.');
     } finally {
@@ -90,7 +102,7 @@
   async function revokeInvite(id: string) {
     try {
       await api.del(`/api/v1/t/users/invitations/${id}`);
-      toast.error('Invitation revoked.');
+      toast.success('Invitation revoked.');
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Revoke failed.');
@@ -99,8 +111,8 @@
 
   async function setRole(m: Member, role: string) {
     try {
-      await api.patch(`/api/v1/t/users/${m.id}/role`, { role });
-      toast.error(`${m.name} is now ${roleLabel(role)}.`);
+      await rbac.setMemberRole(m.id, role);
+      toast.success(`${m.name} is now ${roleLabel(role)}.`);
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Role change failed.');
@@ -110,15 +122,54 @@
   async function setStatus(m: Member, status: 'active' | 'disabled') {
     try {
       await api.post(`/api/v1/t/users/${m.id}/${status === 'active' ? 'enable' : 'disable'}`);
-      toast.error(`${m.name} ${status === 'active' ? 'enabled' : 'disabled'}.`);
+      toast.success(`${m.name} ${status === 'active' ? 'enabled' : 'disabled'}.`);
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Status change failed.');
     }
   }
 
+  function openAccess(m: Member) {
+    accessMember = m;
+    accAll = m.all_branches;
+    accBranches.clear();
+    accGroups.clear();
+    for (const id of m.branch_ids ?? []) accBranches.add(id);
+    for (const id of m.group_ids ?? []) accGroups.add(id);
+  }
+
+  function toggle(set: SvelteSet<string>, id: string) {
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+  }
+
+  async function saveAccess() {
+    if (!accessMember) return;
+    savingAccess = true;
+    try {
+      await rbac.setMemberAccess(accessMember.id, {
+        all_branches: accAll,
+        branch_ids: accAll ? [] : [...accBranches],
+        group_ids: accAll ? [] : [...accGroups],
+      });
+      toast.success(`${accessMember.name}'s branch access updated.`);
+      accessMember = null;
+      await load();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not update access.');
+    } finally {
+      savingAccess = false;
+    }
+  }
+
+  function scopeLabel(m: Member): string {
+    if (m.all_branches) return 'All branches';
+    const n = (m.branch_ids?.length ?? 0) + (m.group_ids?.length ?? 0);
+    return n === 0 ? 'No branches' : `${n} scope${n > 1 ? 's' : ''}`;
+  }
+
   function roleLabel(code: string): string {
-    return ROLES.find((r) => r.code === code)?.label ?? code;
+    return roles.find((r) => r.code === code)?.name ?? code;
   }
   function fmt(dt?: string): string {
     return dt ? new Date(dt).toLocaleString() : '—';
@@ -138,6 +189,8 @@
       {#if col.key === 'role'}
         {roleLabel(m.role)}{#if m.is_owner}
           <Badge>Owner</Badge>{/if}
+      {:else if col.key === 'scope'}
+        {scopeLabel(m)}
       {:else if col.key === 'status'}
         <Badge tone={m.status === 'active' ? 'success' : 'danger'}>{m.status}</Badge>
       {:else if col.key === 'last_login_at'}
@@ -150,8 +203,9 @@
             onchange={(e) => setRole(m, e.currentTarget.value)}
             aria-label="Change role"
           >
-            {#each ROLES as r (r.code)}<option value={r.code}>{r.label}</option>{/each}
+            {#each assignableRoles as r (r.code)}<option value={r.code}>{r.name}</option>{/each}
           </select>
+          <Button variant="ghost" onclick={() => openAccess(m)}>Access</Button>
           {#if m.status === 'active'}
             <Button variant="ghost" onclick={() => setStatus(m, 'disabled')}>Disable</Button>
           {:else}
@@ -199,12 +253,46 @@
     <label class="field">
       <span>Role</span>
       <select bind:value={invRole}>
-        {#each ROLES as r (r.code)}<option value={r.code}>{r.label}</option>{/each}
+        {#each assignableRoles as r (r.code)}<option value={r.code}>{r.name}</option>{/each}
       </select>
     </label>
     <Button type="submit" loading={inviting} block>Send invitation</Button>
   </form>
 </Modal>
+
+{#if accessMember}
+  <Modal open={true} title="Branch access — {accessMember?.name ?? ''}" onclose={() => (accessMember = null)}>
+    <div class="iform">
+      <label class="chk">
+        <input type="checkbox" checked={accAll} onchange={() => (accAll = !accAll)} />
+        All branches (including future ones)
+      </label>
+      {#if !accAll}
+        {#if groups.length > 0}
+          <div class="sub">Branch groups</div>
+          {#each groups as g (g.id)}
+            <label class="chk">
+              <input type="checkbox" checked={accGroups.has(g.id)} onchange={() => toggle(accGroups, g.id)} />
+              {g.name} <span class="dim">({g.branches.join(', ') || 'no branches'})</span>
+            </label>
+          {/each}
+        {/if}
+        <div class="sub">Individual branches</div>
+        {#each branches as b (b.id)}
+          <label class="chk">
+            <input
+              type="checkbox"
+              checked={accBranches.has(b.id)}
+              onchange={() => toggle(accBranches, b.id)}
+            />
+            {b.name}
+          </label>
+        {/each}
+      {/if}
+      <Button onclick={saveAccess} loading={savingAccess} block>Save access</Button>
+    </div>
+  </Modal>
+{/if}
 
 <style>
   .page {
@@ -252,5 +340,23 @@
     padding: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
+  }
+  .chk {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.9rem;
+  }
+  .sub {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+    margin-top: var(--space-2);
+  }
+  .dim {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
   }
 </style>

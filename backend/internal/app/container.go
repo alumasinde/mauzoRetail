@@ -16,12 +16,26 @@ import (
 	"mauzoretail/internal/core/logger"
 	"mauzoretail/internal/core/mail"
 	mw "mauzoretail/internal/core/middleware"
+	coresettings "mauzoretail/internal/core/settings"
+	"mauzoretail/internal/modules/approvals"
 	auditmod "mauzoretail/internal/modules/audit"
 	"mauzoretail/internal/modules/auth"
+	"mauzoretail/internal/modules/branches"
+	"mauzoretail/internal/modules/businesstypes"
+	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/locations"
+	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/registry"
+	"mauzoretail/internal/modules/roles"
+	"mauzoretail/internal/modules/settings"
+	"mauzoretail/internal/modules/subscriptions"
 	"mauzoretail/internal/modules/supportaccess"
 	"mauzoretail/internal/modules/system"
 	"mauzoretail/internal/modules/tenants"
+	"mauzoretail/internal/modules/terminals"
 	"mauzoretail/internal/modules/users"
+
+	_ "mauzoretail/internal/modules/registerall" // complete permission registry
 )
 
 // Container holds every shared dependency and module handle.
@@ -48,6 +62,34 @@ type Container struct {
 	Support       *supportaccess.Service
 	SupportH      *supportaccess.Handler
 	AuditH        *auditmod.Handler
+
+	// Phase 2 — profiles, plans, org & onboarding.
+	Settings       *coresettings.Store
+	SettingsH      *settings.Handler
+	BusinessTypes  *businesstypes.Service
+	BusinessTypesH *businesstypes.Handler
+	Subscriptions  *subscriptions.Service
+	SubscriptionsH *subscriptions.Handler
+	Registry       *registry.Service
+	Roles          *roles.Service
+	RolesAccess    *roles.AccessService
+	RolesH         *roles.Handler
+	RegistryH      *registry.Handler
+	Approvals      *approvals.Service
+	ApprovalsH     *approvals.Handler
+	Branches       *branches.Service
+	BranchesH      *branches.Handler
+	Locations      *locations.Service
+	LocationsH     *locations.Handler
+	Terminals      *terminals.Service
+	TerminalsH     *terminals.Handler
+	Onboarding     *onboarding.Service
+	OnboardingH    *onboarding.Handler
+
+	// Phase 4 — catalogue.
+	Catalog    *catalog.Service
+	CatalogH   *catalog.Handler
+	CatalogTax *catalog.TaxonomyHandler
 }
 
 // NewContainer builds the dependency graph: config → logger → pool → shared
@@ -70,6 +112,11 @@ func NewContainer(ctx context.Context, cfg config.Config) (*Container, error) {
 	inviteRepo := users.NewInvitationRepo(conn)
 	platformRepo := users.NewPlatformUserRepo(conn)
 	supportRepo := supportaccess.NewRepo(conn)
+	btRepo := businesstypes.NewRepo(conn)
+	subsRepo := subscriptions.NewRepo(conn)
+	branchRepo := branches.NewRepo(conn)
+	locationRepo := locations.NewRepo(conn)
+	terminalRepo := terminals.NewRepo(conn)
 
 	// ── services ────────────────────────────────────────────────────
 	supportSvc := supportaccess.NewService(supportRepo, tenantRepo, nil, auditW)
@@ -101,27 +148,75 @@ func NewContainer(ctx context.Context, cfg config.Config) (*Container, error) {
 	})
 	platformSvc := users.NewPlatformUserService(platformRepo, cfg.Auth.Argon2Params())
 
-	// ── handlers ────────────────────────────────────────────────────
+	svcs, err := wireModules(conn, cfg, tenantSvc, authSvc, memberSvc, memberRepo,
+		btRepo, subsRepo, branchRepo, locationRepo, terminalRepo)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+
+	return buildContainer(cfg, log, conn, auditW, mailer,
+		supportSvc, authSvc, tenantSvc, memberSvc, platformSvc, tenantRepo, svcs), nil
+}
+
+// buildContainer assembles handlers onto the services.
+func buildContainer(cfg config.Config, log *slog.Logger, conn *sqlx.DB,
+	auditW *audit.Writer, mailer mail.Mailer,
+	supportSvc *supportaccess.Service, authSvc *auth.Service,
+	tenantSvc *tenants.Service, memberSvc *users.MemberService,
+	platformSvc *users.PlatformUserService, tenantRepo *tenants.Repo,
+	svcs moduleServices) *Container {
 	return &Container{
-		Config:        cfg,
-		Log:           log,
-		DB:            conn,
-		RateLimiter:   mw.NewRateLimiter(cfg.HTTP.RateLimitRPS, cfg.HTTP.RateLimitBurst),
-		Audit:         auditW,
-		Mailer:        mailer,
-		System:        system.NewHandler(Version, map[string]system.Pinger{"database": conn}),
-		Auth:          authSvc,
-		AuthH:         auth.NewHandler(authSvc, auditW),
-		Tenants:       tenantSvc,
-		TenantsH:      tenants.NewHandler(tenantSvc, auditW),
-		Members:       memberSvc,
-		MembersH:      users.NewMemberHandler(memberSvc, auditW, tenantName(tenantRepo)),
-		PlatformUsers: platformSvc,
-		PlatformUserH: users.NewPlatformUserHandler(platformSvc, auditW),
-		Support:       supportSvc,
-		SupportH:      supportaccess.NewHandler(supportSvc),
-		AuditH:        auditmod.NewHandler(auditmod.NewRepo(conn)),
-	}, nil
+		Config:         cfg,
+		Log:            log,
+		DB:             conn,
+		RateLimiter:    mw.NewRateLimiter(cfg.HTTP.RateLimitRPS, cfg.HTTP.RateLimitBurst),
+		Audit:          auditW,
+		Mailer:         mailer,
+		System:         system.NewHandler(Version, map[string]system.Pinger{"database": conn}),
+		Auth:           authSvc,
+		AuthH:          auth.NewHandler(authSvc, auditW),
+		Tenants:        tenantSvc,
+		TenantsH:       tenants.NewHandler(tenantSvc, auditW),
+		Members:        memberSvc,
+		MembersH:       users.NewMemberHandler(memberSvc, auditW, tenantName(tenantRepo)),
+		PlatformUsers:  platformSvc,
+		PlatformUserH:  users.NewPlatformUserHandler(platformSvc, auditW),
+		Support:        supportSvc,
+		SupportH:       supportaccess.NewHandler(supportSvc),
+		AuditH:         auditmod.NewHandler(auditmod.NewRepo(conn)),
+		Settings:       svcs.settings,
+		SettingsH:      settings.NewHandler(svcs.settings),
+		BusinessTypes:  svcs.bt,
+		BusinessTypesH: businesstypes.NewHandler(svcs.bt),
+		Subscriptions:  svcs.subs,
+		SubscriptionsH: subscriptions.NewHandler(svcs.subs),
+		Registry:       svcs.registry,
+		Roles:          svcs.roles,
+		RolesAccess:    svcs.rolesAccess,
+		RolesH:         roles.NewHandler(svcs.roles, auditW),
+		RegistryH:      registry.NewHandler(svcs.registry, tenantSvc, auditW),
+		Approvals:      svcs.approvals,
+		ApprovalsH:     approvals.NewHandler(svcs.approvals, auditW),
+		Branches:       svcs.branches,
+		BranchesH:      branches.NewHandler(svcs.branches),
+		Locations:      svcs.locations,
+		LocationsH:     locations.NewHandler(svcs.locations, svcs.branches),
+		Terminals:      svcs.terminals,
+		TerminalsH:     terminals.NewHandler(svcs.terminals),
+		Onboarding:     svcs.onboarding,
+		OnboardingH:    onboarding.NewHandler(svcs.onboarding),
+		Catalog:        svcs.catalog,
+		CatalogH:       catalogHandler(svcs),
+		CatalogTax:     catalog.NewTaxonomyHandler(svcs.taxonomy),
+	}
+}
+
+// catalogHandler wires the product handler with its branch resolver.
+func catalogHandler(svcs moduleServices) *catalog.Handler {
+	h := catalog.NewHandler(svcs.catalog, svcs.taxonomy, svcs.suppliers)
+	h.SetBranchResolver(svcs.branches.BranchByPublicID)
+	return h
 }
 
 // tenantName adapts tenants.Repo to the member handler's name resolver.

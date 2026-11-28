@@ -39,6 +39,8 @@ type MemberResponse struct {
 	Role        string     `json:"role"`
 	IsOwner     bool       `json:"is_owner"`
 	AllBranches bool       `json:"all_branches"`
+	BranchIDs   []string   `json:"branch_ids,omitempty"`
+	GroupIDs    []string   `json:"group_ids,omitempty"`
 	Status      string     `json:"status"`
 	JoinedAt    *time.Time `json:"joined_at,omitempty"`
 	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
@@ -65,6 +67,8 @@ func toMemberResponse(m MemberView) MemberResponse {
 		Role:        m.Role,
 		IsOwner:     m.IsOwner,
 		AllBranches: m.AllBranches,
+		BranchIDs:   m.BranchIDs,
+		GroupIDs:    m.GroupIDs,
 		Status:      memberStatus(m),
 		JoinedAt:    m.JoinedAt,
 		LastLoginAt: m.LastLoginAt,

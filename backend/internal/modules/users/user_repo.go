@@ -255,3 +255,93 @@ func (r *MembershipRepo) CountActiveMembers(ctx context.Context, tenantID uint64
 		`SELECT COUNT(*) FROM tenant_memberships WHERE tenant_id = ? AND status = 'active'`, tenantID)
 	return n, err
 }
+
+// UserBranchIDs returns the branch ids a member may access (empty when the
+// membership is all_branches — checked by the caller).
+func (r *MembershipRepo) UserBranchIDs(ctx context.Context, tenantID, userID uint64) ([]uint64, error) {
+	var out []uint64
+	err := r.db.SelectContext(ctx, &out,
+		`SELECT branch_id FROM member_branches WHERE tenant_id = ? AND user_id = ?
+		 UNION
+		 SELECT bgb.branch_id FROM member_groups mg
+		 JOIN branch_group_branches bgb ON bgb.tenant_id = mg.tenant_id AND bgb.group_id = mg.group_id
+		 WHERE mg.tenant_id = ? AND mg.user_id = ?`, tenantID, userID, tenantID, userID)
+	return out, err
+}
+
+// SetAllBranches updates the membership's all_branches flag.
+func (r *MembershipRepo) SetAllBranches(ctx context.Context, id uint64, all bool) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tenant_memberships SET all_branches = ? WHERE id = ?`, all, id)
+	return err
+}
+
+// BranchAccess maps user_id → branch public ids for every scoped member.
+func (r *MembershipRepo) BranchAccess(ctx context.Context, tenantID uint64) (map[uint64][]string, error) {
+	rows := []struct {
+		UserID   uint64 `db:"user_id"`
+		PublicID string `db:"public_id"`
+	}{}
+	if err := r.db.SelectContext(ctx, &rows,
+		`SELECT mb.user_id, b.public_id FROM member_branches mb
+		 JOIN branches b ON b.tenant_id = mb.tenant_id AND b.id = mb.branch_id
+		 WHERE mb.tenant_id = ?`, tenantID); err != nil {
+		return nil, err
+	}
+	out := map[uint64][]string{}
+	for _, row := range rows {
+		out[row.UserID] = append(out[row.UserID], row.PublicID)
+	}
+	return out, nil
+}
+
+// SetGroups replaces a member's branch-group scope.
+func (r *MembershipRepo) SetGroups(ctx context.Context, tenantID, userID uint64, ids []uint64) error {
+	if _, err := r.db.ExecContext(ctx,
+		`DELETE FROM member_groups WHERE tenant_id = ? AND user_id = ?`, tenantID, userID); err != nil {
+		return err
+	}
+	for _, g := range ids {
+		if _, err := r.db.ExecContext(ctx,
+			`INSERT INTO member_groups (tenant_id, user_id, group_id) VALUES (?, ?, ?)`,
+			tenantID, userID, g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GroupAccess maps user_id → group public ids for every scoped member.
+func (r *MembershipRepo) GroupAccess(ctx context.Context, tenantID uint64) (map[uint64][]string, error) {
+	rows := []struct {
+		UserID   uint64 `db:"user_id"`
+		PublicID string `db:"public_id"`
+	}{}
+	if err := r.db.SelectContext(ctx, &rows,
+		`SELECT mg.user_id, g.public_id FROM member_groups mg
+		 JOIN branch_groups g ON g.tenant_id = mg.tenant_id AND g.id = mg.group_id
+		 WHERE mg.tenant_id = ?`, tenantID); err != nil {
+		return nil, err
+	}
+	out := map[uint64][]string{}
+	for _, row := range rows {
+		out[row.UserID] = append(out[row.UserID], row.PublicID)
+	}
+	return out, nil
+}
+
+// SetBranches replaces a member's branch access list (all_branches = 0).
+func (r *MembershipRepo) SetBranches(ctx context.Context, tenantID, userID uint64, ids []uint64) error {
+	if _, err := r.db.ExecContext(ctx,
+		`DELETE FROM member_branches WHERE tenant_id = ? AND user_id = ?`, tenantID, userID); err != nil {
+		return err
+	}
+	for _, b := range ids {
+		if _, err := r.db.ExecContext(ctx,
+			`INSERT INTO member_branches (tenant_id, user_id, branch_id) VALUES (?, ?, ?)`,
+			tenantID, userID, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}

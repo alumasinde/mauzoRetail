@@ -13,11 +13,22 @@ import (
 	"mauzoretail/internal/core/httpx"
 	"mauzoretail/internal/core/identity"
 	mw "mauzoretail/internal/core/middleware"
+	"mauzoretail/internal/modules/approvals"
 	auditmod "mauzoretail/internal/modules/audit"
 	"mauzoretail/internal/modules/auth"
+	"mauzoretail/internal/modules/branches"
+	"mauzoretail/internal/modules/businesstypes"
+	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/locations"
+	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/registry"
+	"mauzoretail/internal/modules/roles"
+	"mauzoretail/internal/modules/settings"
+	"mauzoretail/internal/modules/subscriptions"
 	"mauzoretail/internal/modules/supportaccess"
 	"mauzoretail/internal/modules/system"
 	"mauzoretail/internal/modules/tenants"
+	"mauzoretail/internal/modules/terminals"
 	"mauzoretail/internal/modules/users"
 )
 
@@ -59,6 +70,9 @@ func platformRoutes(r chi.Router, c *app.Container) {
 		users.PlatformRoutes(r, c.PlatformUserH)
 		supportaccess.Routes(r, c.SupportH)
 		auditmod.PlatformRoutes(r, c.AuditH)
+		subscriptions.PlatformRoutes(r, c.SubscriptionsH)
+		businesstypes.PlatformRoutes(r, c.BusinessTypesH)
+		registry.PlatformRoutes(r, c.RegistryH)
 	})
 }
 
@@ -80,6 +94,15 @@ func tenantRoutes(r chi.Router, c *app.Container) {
 			r.Use(mw.RequireActorAny(identity.ActorUser, identity.ActorSupport))
 			users.TenantRoutes(r, c.MembersH)
 			auditmod.TenantRoutes(r, c.AuditH)
+			settings.TenantRoutes(r, c.SettingsH)
+			branches.TenantRoutes(r, c.BranchesH)
+			locations.TenantRoutes(r, c.LocationsH)
+			terminals.TenantRoutes(r, c.TerminalsH)
+			onboarding.TenantRoutes(r, c.OnboardingH)
+			registry.TenantRoutes(r, c.RegistryH)
+			roles.TenantRoutes(r, c.RolesH)
+			approvals.TenantRoutes(r, c.ApprovalsH)
+			catalog.TenantRoutes(r, c.CatalogH, c.CatalogTax)
 		})
 	})
 }

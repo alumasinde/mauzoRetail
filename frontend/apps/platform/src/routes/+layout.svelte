@@ -19,8 +19,8 @@
         { label: 'Overview', path: '/' },
         { label: 'Tenants', path: '/tenants' },
         { label: 'Staff', path: '/users' },
-        { label: 'Modules', path: '/modules', soon: true },
-        { label: 'Subscriptions', path: '/subscriptions', soon: true },
+        { label: 'Modules', path: '/modules' },
+        { label: 'Subscriptions', path: '/subscriptions' },
       ],
     },
     {

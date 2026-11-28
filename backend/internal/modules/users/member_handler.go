@@ -138,9 +138,32 @@ func (h *MemberHandler) SetStatus(status string) http.HandlerFunc {
 	}
 }
 
-// memberOnlyResponse renders a bare membership (after role/status change).
+// SetAccess handles PATCH /t/users/{id}/access — a member's branch scope.
+func (h *MemberHandler) SetAccess(w http.ResponseWriter, r *http.Request) {
+	var req MemberAccessRequest
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	actor, _ := identity.ActorFrom(r.Context())
+	pid := chi.URLParam(r, "id")
+	m, err := h.svc.SetMemberAccess(r.Context(), actor.TenantID, pid, actor.ID, req)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	h.audit.Log(r.Context(), audit.FromRequest(r, audit.Entry{
+		Action:     "users.user.manage",
+		EntityType: "membership",
+		EntityID:   pid,
+		Data:       map[string]any{"all_branches": req.AllBranches, "branch_ids": req.BranchIDs},
+	}))
+	httpx.OK(w, memberOnlyResponse(m))
+}
+
+// memberOnlyResponse renders a bare membership (after role/status/access change).
 func memberOnlyResponse(m Membership) map[string]any {
-	return map[string]any{"role": m.Role, "status": m.Status}
+	return map[string]any{"role": m.Role, "status": m.Status, "all_branches": m.AllBranches}
 }
 
 // PreviewInvite handles GET /t/auth/invitations/{token} (public).

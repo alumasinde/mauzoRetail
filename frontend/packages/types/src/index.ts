@@ -138,6 +138,8 @@ export interface Member {
   role: string;
   is_owner: boolean;
   all_branches: boolean;
+  branch_ids?: string[];
+  group_ids?: string[];
   status: string;
   joined_at?: string;
   last_login_at?: string;
@@ -212,3 +214,5 @@ export interface AuditEntry {
   ip_address?: string;
   created_at: string;
 }
+
+export * from './catalog';

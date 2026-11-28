@@ -64,6 +64,9 @@ type MemberView struct {
 	Phone       *string    `db:"phone"`
 	UserStatus  string     `db:"user_status"`
 	LastLoginAt *time.Time `db:"last_login_at"`
+	// BranchIDs/GroupIDs are filled for scoped members (public ids); not columns.
+	BranchIDs []string `db:"-"`
+	GroupIDs  []string `db:"-"`
 }
 
 // DisplayName for the member row.

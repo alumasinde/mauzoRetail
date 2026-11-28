@@ -173,3 +173,24 @@ func (s *Service) Reactivate(ctx context.Context, publicID string) (Tenant, erro
 func (s *Service) ByID(ctx context.Context, id uint64) (Tenant, error) {
 	return s.repo.ByID(ctx, id)
 }
+
+// SetBusinessType implements businesstypes.TenantWriter.
+func (s *Service) SetBusinessType(ctx context.Context, tenantID uint64, code string) error {
+	return s.repo.SetBusinessType(ctx, tenantID, code)
+}
+
+// SetBusinessFields implements onboarding.TenantStore (step 1: business info).
+func (s *Service) SetBusinessFields(ctx context.Context, tenantID uint64, name string,
+	kraPin, address *string, countyID *uint64, vat bool) error {
+	return s.repo.SetBusinessFields(ctx, tenantID, name, kraPin, address, countyID, vat)
+}
+
+// AdvanceOnboarding implements onboarding.TenantStore.
+func (s *Service) AdvanceOnboarding(ctx context.Context, tenantID uint64, step int) error {
+	return s.repo.AdvanceOnboarding(ctx, tenantID, step)
+}
+
+// CompleteOnboarding implements onboarding.TenantStore.
+func (s *Service) CompleteOnboarding(ctx context.Context, tenantID uint64) error {
+	return s.repo.CompleteOnboarding(ctx, tenantID)
+}

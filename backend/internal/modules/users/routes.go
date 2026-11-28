@@ -27,6 +27,7 @@ func TenantRoutes(r chi.Router, h *MemberHandler) {
 		r.With(mw.Can(PermUserManage)).Post("/invitations", h.Invite)
 		r.With(mw.Can(PermUserManage)).Delete("/invitations/{id}", h.RevokeInvitation)
 		r.With(mw.Can(PermUserManage)).Patch("/{id}/role", h.SetRole)
+		r.With(mw.Can(PermUserManage)).Patch("/{id}/access", h.SetAccess)
 		r.With(mw.Can(PermUserManage)).Post("/{id}/disable", h.SetStatus(StatusDisabled))
 		r.With(mw.Can(PermUserManage)).Post("/{id}/enable", h.SetStatus(StatusActive))
 	})
