@@ -16,6 +16,11 @@
   const path = $derived(page.url.pathname);
   const publicPage = $derived(auth.isPublic(path));
   const wizardPage = $derived(path.startsWith('/onboarding'));
+  // Till-only staff (pos.use but no dashboard perm) land on /pos, not the
+  // dashboard they can't read.
+  const cashierOnly = $derived(
+    auth.can('pos.use') && !auth.can('dashboard.branch.view') && !auth.can('dashboard.owner.view'),
+  );
   /** Null until the onboarding check resolves; false = wizard finished. */
   let needsWizard = $state<boolean | null>(null);
   let collapsed = $state(false);
@@ -63,6 +68,7 @@
         })
         .catch(() => (needsWizard = false)); // 403/support actor — no wizard
     } else if (auth.token && needsWizard && !wizardPage) goto(resolve('/onboarding'));
+    else if (auth.token && needsWizard === false && path === '/' && cashierOnly) goto(resolve('/pos'));
   });
 
   // Sidebar + dashboard data load once the session is known, reload on switch.

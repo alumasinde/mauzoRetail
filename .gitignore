@@ -11,6 +11,9 @@ backend/bin/
 backend/api-live.log
 backend/api_run.log
 backend/storage/
+# Embedded web bundle is copied in by deploy/build.ps1 (not committed)
+backend/internal/webui/static/*
+!backend/internal/webui/static/.placeholder
 pos/build/
 pos/frontend/dist/
 

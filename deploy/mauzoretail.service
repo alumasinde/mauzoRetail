@@ -1,0 +1,32 @@
+# systemd unit for the all-in-one MauzoRetail binary (API + embedded web UI).
+#
+#   sudo install -m755 MauzoRetail /opt/mauzoretail/MauzoRetail
+#   sudo install -m600 .env /etc/mauzoretail.env        # same keys as backend/.env.example
+#   sudo cp deploy/mauzoretail.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mauzoretail
+#
+# The UI + API are then on :8080 (put nginx/TLS in front for real domains —
+# proxy_pass http://127.0.0.1:8080 works unchanged, no SPA fallback needed).
+[Unit]
+Description=Mauzo Retail (API + web UI)
+After=network.target mysqld.service
+Wants=mysqld.service
+
+[Service]
+Type=simple
+User=mauzoretail
+Group=mauzoretail
+WorkingDirectory=/opt/mauzoretail
+EnvironmentFile=/etc/mauzoretail.env
+ExecStart=/opt/mauzoretail/MauzoRetail
+Restart=on-failure
+RestartSec=3
+# Hardening (safe for this app — no writes outside WorkingDirectory needed
+# unless storage/ file uploads are enabled):
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/mauzoretail
+
+[Install]
+WantedBy=multi-user.target

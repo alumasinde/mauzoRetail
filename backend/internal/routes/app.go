@@ -36,6 +36,7 @@ import (
 	"mauzoretail/internal/modules/tenants"
 	"mauzoretail/internal/modules/terminals"
 	"mauzoretail/internal/modules/users"
+	"mauzoretail/internal/webui"
 )
 
 // New builds the HTTP router: global middleware and module routes.
@@ -60,6 +61,10 @@ func New(c *app.Container) http.Handler {
 		r.Route("/pos", func(r chi.Router) { posRoutes(r, c) })
 		r.Route("/hooks", func(r chi.Router) { webhookRoutes(r, c) })
 	})
+
+	// Embedded back-office SPA — last, so concrete /api segments win and
+	// unmatched paths fall through to index.html (or a JSON 404 under /api).
+	webui.Mount(r)
 	return r
 }
 

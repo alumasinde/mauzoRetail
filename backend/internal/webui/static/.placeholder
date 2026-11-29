@@ -1,0 +1,4 @@
+This directory holds the embedded back-office SPA at release-build time.
+deploy/build.ps1 copies frontend/apps/web/build here before `go build`.
+The file itself is only a committed anchor so `go:embed all:static` compiles
+on a fresh checkout — it is not the UI.

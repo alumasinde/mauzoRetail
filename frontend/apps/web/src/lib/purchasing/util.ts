@@ -17,16 +17,28 @@ export function tone(status: string): 'success' | 'danger' | 'warning' | 'info' 
     case 'posted':
     case 'applied':
     case 'approved':
+    case 'completed':
+    case 'accepted':
+    case 'active':
+    case 'reviewed':
       return 'success';
     case 'void':
     case 'voided':
     case 'cancelled':
     case 'rejected':
+    case 'declined':
+    case 'expired':
+    case 'failed':
       return 'danger';
     case 'partial':
     case 'part_paid':
+    case 'partially_paid':
+    case 'pending_payment':
+    case 'held':
     case 'submitted':
     case 'in_transit':
+    case 'sent':
+    case 'pending':
       return 'warning';
     default:
       return 'info'; // draft, open, closed, converted

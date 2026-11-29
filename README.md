@@ -22,6 +22,15 @@ One codebase, three applications, one backend:
 - [docs/adr/](docs/adr/) — architecture decision records (all decisions closed)
 - [progress.md](progress.md) — ⬜🟡✅ phase / feature tick-list
 
+## Release build
+
+`deploy/build.ps1` produces one self-contained `MauzoRetail` binary: it builds
+the back-office SPA, stages it into `backend/internal/webui/static`, and
+compiles it in via `go:embed`. The binary serves `/api/*` **and** the web UI on
+one port — deploy to a VPS as a single file (+ env vars; see
+`deploy/mauzoretail.service` for systemd). `-Target linux` cross-compiles from
+Windows; `-SkipWeb` rebuilds Go only.
+
 Running right now
 Back-office (web)	http://localhost:5173	The tenant UI — wizard, branches, settings, staff, POS
 Platform admin	http://localhost:5174	Mauzo ops console — tenants, plans, profiles, support access
@@ -44,6 +53,11 @@ cd backend
 go run ./cmd/migrate up        # schema
 go run ./cmd/migrate seed      # dev data (admin + demo tenant + counties/plans/profiles)
 go run ./cmd/api               # serves :8080
+
+cd C:\projects\mauzoRetail\backend
+.\bin\MauzoRetail.exe
+ 
+ http://localhost:8080 
  
 # 2. UIs  (separate terminals)
 cd frontend

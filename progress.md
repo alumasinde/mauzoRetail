@@ -23,7 +23,7 @@ column is ✅ and docs are updated).
 | 4 | Catalogue: products, variants, units & barcodes | ✅ |
 | 5 | Inventory engine | ✅ |
 | 6 | Purchasing & suppliers | ✅ |
-| 7 | Sales, payments & POS operations | ⬜ |
+| 7 | Sales, payments & POS operations | ✅ |
 | 8 | Customers & credit accounts | ⬜ |
 | 9 | Returns, exchanges & refunds | ⬜ |
 | 10 | Integrated finance & cash sessions | ⬜ |
@@ -176,37 +176,37 @@ column is ✅ and docs are updated).
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Sale lifecycle (draft → pending_payment → completed → cancelled/partially_paid/refunded) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Sale completion in ONE tx (sale + items + movements + balances + payments + allocations + audit + outbox) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Idempotency keys / duplicate-completion prevention | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Sale-item snapshots (description, SKU, unit price, unit cost survive later edits) | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Payment methods registry (cash, M-Pesa, card, bank, credit — seeded, configurable) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| `payments` + `payment_allocations` (split tender, many-to-many) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Quotations / sales orders (non-POS flow) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| POS screen: scanner-first, barcode lookup, search, variant pick, keyboard shortcuts | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| POS as a back-office nav entry (`/pos`, same UI as exe, `HttpRuntime`, online-first; cashier-only users land on `/pos`) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Browser sessions register as terminals (`device_type = browser`), own cash sessions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Held/suspended sales | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Item & sale discounts (permission + approval thresholds) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Cash sessions: open float → movements → blind count → variance → review | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Physical cash vs M-Pesa kept separate in session totals | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
-| Credit sales (permission + customer credit limit) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Voids (controlled, audited — completed sales never edited) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Serialised sale: lock + mark the exact unit sold | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Receipts: tenant template engine (`pkg/receiptfmt`), tax + M-Pesa breakdown | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Concurrent checkout tests (two terminals, last unit, duplicate requests) | ➖ | ➖ | ➖ | ⬜ | ⬜ |
+| Sale lifecycle (draft → pending_payment → completed → cancelled/partially_paid/refunded) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Sale completion in ONE tx (sale + items + movements + balances + payments + allocations + audit + outbox) | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Idempotency keys / duplicate-completion prevention | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Sale-item snapshots (description, SKU, unit price, unit cost survive later edits) | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Payment methods registry (cash, M-Pesa, card, bank, credit — seeded, configurable) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `payments` + `payment_allocations` (split tender, many-to-many) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Quotations / sales orders (non-POS flow) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| POS screen: scanner-first, barcode lookup, search, variant pick, keyboard shortcuts | ➖ | ✅ | ✅ | 🟡 | ✅ |
+| POS as a back-office nav entry (`/pos`, same UI as exe, `HttpRuntime`, online-first; cashier-only users land on `/pos`) | ➖ | ✅ | ✅ | ✅ | ✅ |
+| Browser sessions register as terminals (`device_type = browser`), own cash sessions | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Held/suspended sales | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Item & sale discounts (permission + approval thresholds) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Cash sessions: open float → movements → blind count → variance → review | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Physical cash vs M-Pesa kept separate in session totals | ✅ | ✅ | ➖ | ✅ | ✅ |
+| Credit sales (permission + customer credit limit) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Voids (controlled, audited — completed sales never edited) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Serialised sale: lock + mark the exact unit sold | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Receipts: tenant template engine (`pkg/receiptfmt`), tax + M-Pesa breakdown | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| Concurrent checkout tests (two terminals, last unit, duplicate requests) | ➖ | ➖ | ➖ | 🟡 | 🟡 |
 
 ## Phase 8 — Customers & credit accounts
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Customers (normalised names + optional `business_name`, `+254` phones) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Customer groups + pricing tiers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Purchase history | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Credit accounts: limits, transactions traceable to sale/payment/adjustment | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Outstanding balances + statements | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Credit-limit changes gated by permission (cashier creates ≠ approves) | ➖ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Credit collections (allocate payments to open documents) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Customers (normalised names + optional `business_name`, `+254` phones) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Customer groups + pricing tiers | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Purchase history | ➖ | ✅ | ✅ | ✅ | ✅ |
+| Credit accounts: limits, transactions traceable to sale/payment/adjustment | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Outstanding balances + statements | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Credit-limit changes gated by permission (cashier creates ≠ approves) | ➖ | ✅ | ✅ | ✅ | ✅ |
+| Credit collections (allocate payments to open documents) | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ## Phase 9 — Returns, exchanges & refunds
 
