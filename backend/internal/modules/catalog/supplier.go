@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
@@ -11,16 +12,19 @@ import (
 	"mauzoretail/internal/core/httpx"
 	"mauzoretail/internal/core/security"
 	"mauzoretail/pkg/names"
+
+	"github.com/shopspring/decimal"
 )
 
-// SupplierRepo owns supplier rows (the `suppliers` module's registry; Phase 7
-// purchasing extends it with terms, contacts and documents).
+// SupplierRepo owns supplier rows (the `suppliers` module's registry) and their
+// contact persons; the purchasing module builds documents on top.
 type SupplierRepo struct{ db *sqlx.DB }
 
 // NewSupplierRepo builds a SupplierRepo.
 func NewSupplierRepo(conn *sqlx.DB) *SupplierRepo { return &SupplierRepo{db: conn} }
 
-const supplierCols = `id, tenant_id, public_id, name, phone, email, status, created_at, updated_at`
+const supplierCols = `id, tenant_id, public_id, name, phone, email, tax_pin, payment_terms,
+	credit_limit, address, notes, status, created_at, updated_at`
 
 // ListSuppliers returns the tenant's suppliers with product counts.
 func (r *SupplierRepo) ListSuppliers(ctx context.Context, tenantID uint64, status string) ([]Supplier, error) {
@@ -52,8 +56,10 @@ func (r *SupplierRepo) SupplierByPublicID(ctx context.Context, tenantID uint64, 
 // CreateSupplier inserts a supplier.
 func (r *SupplierRepo) CreateSupplier(ctx context.Context, s *Supplier) error {
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO suppliers (tenant_id, public_id, name, phone, email, status) VALUES (?, ?, ?, ?, ?, ?)`,
-		s.TenantID, s.PublicID, s.Name, s.Phone, s.Email, s.Status)
+		`INSERT INTO suppliers (tenant_id, public_id, name, phone, email, tax_pin, payment_terms,
+		 credit_limit, address, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		s.TenantID, s.PublicID, s.Name, s.Phone, s.Email, s.TaxPIN, s.PaymentTerms,
+		s.CreditLimit, s.Address, s.Notes, s.Status)
 	if err != nil {
 		return err
 	}
@@ -68,8 +74,9 @@ func (r *SupplierRepo) CreateSupplier(ctx context.Context, s *Supplier) error {
 // UpdateSupplier rewrites a supplier's editable columns.
 func (r *SupplierRepo) UpdateSupplier(ctx context.Context, s *Supplier) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE suppliers SET name = ?, phone = ?, email = ? WHERE id = ?`,
-		s.Name, s.Phone, s.Email, s.ID)
+		`UPDATE suppliers SET name = ?, phone = ?, email = ?, tax_pin = ?, payment_terms = ?,
+		 credit_limit = ?, address = ?, notes = ? WHERE id = ?`,
+		s.Name, s.Phone, s.Email, s.TaxPIN, s.PaymentTerms, s.CreditLimit, s.Address, s.Notes, s.ID)
 	return err
 }
 
@@ -89,6 +96,24 @@ func NewSupplierService(repo *SupplierRepo) *SupplierService { return &SupplierS
 // ListSuppliers returns suppliers for the directory.
 func (s *SupplierService) ListSuppliers(ctx context.Context, tenantID uint64, status string) ([]Supplier, error) {
 	return s.repo.ListSuppliers(ctx, tenantID, status)
+}
+
+// ByPublicID resolves a supplier (the purchasing module's Suppliers seam).
+func (s *SupplierService) ByPublicID(ctx context.Context, tenantID uint64, publicID string) (Supplier, error) {
+	return s.repo.SupplierByPublicID(ctx, tenantID, publicID)
+}
+
+// GetSupplier loads a supplier with its contacts for the detail screen.
+func (s *SupplierService) GetSupplier(ctx context.Context, tenantID uint64, publicID string) (Supplier, error) {
+	sup, err := s.repo.SupplierByPublicID(ctx, tenantID, publicID)
+	if db.IsNotFound(err) {
+		return Supplier{}, ErrNotFound
+	}
+	if err != nil {
+		return Supplier{}, err
+	}
+	sup.Contacts, err = s.repo.ListContacts(ctx, sup.ID)
+	return sup, err
 }
 
 // CreateSupplier validates and inserts a supplier. Phone is normalised to
@@ -169,8 +194,47 @@ func (s *SupplierService) build(_ context.Context, _ uint64, req SupplierUpsert)
 			sup.Email = &e
 		}
 	}
+	if pin := strings.ToUpper(strings.TrimSpace(req.TaxPIN)); pin != "" {
+		if !kraPIN.MatchString(pin) {
+			fields["tax_pin"] = "must be a valid KRA PIN (e.g. P051234567A)"
+		} else {
+			sup.TaxPIN = &pin
+		}
+	}
+	if t := strings.TrimSpace(req.PaymentTerms); t != "" {
+		if len(t) > 60 {
+			fields["payment_terms"] = "too long"
+		} else {
+			sup.PaymentTerms = &t
+		}
+	}
+	if req.CreditLimit != nil && strings.TrimSpace(*req.CreditLimit) != "" {
+		d, err := decimal.NewFromString(strings.TrimSpace(*req.CreditLimit))
+		if err != nil || d.IsNegative() {
+			fields["credit_limit"] = "must be a non-negative amount"
+		} else {
+			sup.CreditLimit = &d
+		}
+	}
+	if a := strings.TrimSpace(req.Address); a != "" {
+		if len(a) > 255 {
+			fields["address"] = "too long"
+		} else {
+			sup.Address = &a
+		}
+	}
+	if n := strings.TrimSpace(req.Notes); n != "" {
+		if len(n) > 255 {
+			fields["notes"] = "too long"
+		} else {
+			sup.Notes = &n
+		}
+	}
 	if len(fields) > 0 {
 		return Supplier{}, httpx.ErrValidation.WithDetails(fields)
 	}
 	return sup, nil
 }
+
+// kraPIN is the KRA PIN shape: letter + 9 digits + letter (P051234567A).
+var kraPIN = regexp.MustCompile(`^[A-Z][0-9]{9}[A-Z]$`)

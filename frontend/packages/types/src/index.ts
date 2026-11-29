@@ -221,3 +221,4 @@ export interface AuditEntry {
 
 export * from './catalog';
 export * from './inventory';
+export * from './purchasing';

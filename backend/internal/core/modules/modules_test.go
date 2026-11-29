@@ -24,7 +24,7 @@ func TestClosureAddsTransitiveDeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"branches", "catalog", "purchasing"}; !slices.Equal(got, want) {
+	if want := []string{"branches", "locations", "catalog", "inventory", "purchasing", "suppliers"}; !slices.Equal(got, want) {
 		t.Fatalf("Closure = %v, want %v", got, want)
 	}
 	if _, err := Closure([]string{"nope"}); !errors.As(err, &ErrUnknown{}) {

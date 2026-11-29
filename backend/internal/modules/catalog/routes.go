@@ -38,9 +38,13 @@ func TenantRoutes(r chi.Router, h *Handler, th *TaxonomyHandler) {
 		r.With(mw.Can(PermProductView)).Get("/units", th.ListUnits)
 		r.With(mw.Can(PermProductManage)).Post("/units", th.CreateUnit)
 
-		r.With(mw.Can(PermProductView)).Get("/suppliers", h.ListSuppliers)
+		r.With(mw.Can(PermSupplierView)).Get("/suppliers", h.ListSuppliers)
 		r.With(mw.Can(PermSupplier)).Post("/suppliers", h.CreateSupplier)
+		r.With(mw.Can(PermSupplierView)).Get("/suppliers/{id}", h.GetSupplier)
 		r.With(mw.Can(PermSupplier)).Patch("/suppliers/{id}", h.UpdateSupplier)
 		r.With(mw.Can(PermSupplier)).Delete("/suppliers/{id}", h.ArchiveSupplier)
+		r.With(mw.Can(PermSupplier)).Post("/suppliers/{id}/contacts", h.AddContact)
+		r.With(mw.Can(PermSupplier)).Patch("/suppliers/{id}/contacts/{cid}", h.UpdateContact)
+		r.With(mw.Can(PermSupplier)).Delete("/suppliers/{id}/contacts/{cid}", h.DeleteContact)
 	})
 }

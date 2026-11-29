@@ -65,8 +65,26 @@ export interface Supplier {
   name: string;
   phone: string;
   email: string;
+  tax_pin?: string;
+  payment_terms?: string;
+  credit_limit?: string;
+  address?: string;
+  notes?: string;
   status: string;
   product_count: number;
+  contacts?: SupplierContact[];
+}
+
+/** A named person at the supplier (Phase 6). */
+export interface SupplierContact {
+  id: number;
+  name: string;
+  first_name: string;
+  last_name: string;
+  phone?: string;
+  email?: string;
+  role?: string;
+  is_primary: boolean;
 }
 
 export interface ProductSupplier {

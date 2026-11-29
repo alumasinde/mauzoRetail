@@ -406,6 +406,80 @@ func (h *Handler) ArchiveSupplier(w http.ResponseWriter, r *http.Request) {
 	httpx.NoContent(w)
 }
 
+// GetSupplier handles GET /t/catalog/suppliers/{id} — detail with contacts.
+func (h *Handler) GetSupplier(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantOf(w, r)
+	if !ok {
+		return
+	}
+	s, err := h.sups.GetSupplier(r.Context(), tenantID, chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.OK(w, ToSupplierResponse(s))
+}
+
+// AddContact handles POST /t/catalog/suppliers/{id}/contacts.
+func (h *Handler) AddContact(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantOf(w, r)
+	if !ok {
+		return
+	}
+	var req ContactUpsert
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	c, err := h.sups.AddContact(r.Context(), tenantID, chi.URLParam(r, "id"), req)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.Created(w, ToContactResponse(c))
+}
+
+// UpdateContact handles PATCH /t/catalog/suppliers/{id}/contacts/{cid}.
+func (h *Handler) UpdateContact(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantOf(w, r)
+	if !ok {
+		return
+	}
+	cid, err := strconv.ParseUint(chi.URLParam(r, "cid"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, r, httpx.ErrValidation)
+		return
+	}
+	var req ContactUpsert
+	if err := httpx.Decode(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if err := h.sups.UpdateContact(r.Context(), tenantID, chi.URLParam(r, "id"), cid, req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.NoContent(w)
+}
+
+// DeleteContact handles DELETE /t/catalog/suppliers/{id}/contacts/{cid}.
+func (h *Handler) DeleteContact(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantOf(w, r)
+	if !ok {
+		return
+	}
+	cid, err := strconv.ParseUint(chi.URLParam(r, "cid"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, r, httpx.ErrValidation)
+		return
+	}
+	if err := h.sups.DeleteContact(r.Context(), tenantID, chi.URLParam(r, "id"), cid); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.NoContent(w)
+}
+
 // GetReorder handles GET /t/catalog/products/{id}/reorder.
 func (h *Handler) GetReorder(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantOf(w, r)

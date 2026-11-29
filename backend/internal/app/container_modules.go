@@ -18,6 +18,7 @@ import (
 	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/purchasing"
 	"mauzoretail/internal/modules/registry"
 	"mauzoretail/internal/modules/roles"
 	"mauzoretail/internal/modules/subscriptions"
@@ -46,6 +47,7 @@ type moduleServices struct {
 	taxonomy    *catalog.TaxonomyService
 	suppliers   *catalog.SupplierService
 	inventory   *inventory.Service
+	purchasing  *purchasing.Service
 }
 
 // wireModules builds the feature-module services and links them back into the
@@ -101,13 +103,17 @@ func wireModules(conn *sqlx.DB, cfg config.Config, tenantSvc *tenants.Service, a
 	invSvc := inventory.NewService(conn, inventory.NewRepo(conn),
 		inventory.NewDocsRepo(conn), catalogSvc, branchSvc, settingsStore)
 	catalogSvc.SetStockSource(catalog.NewStockSource(invSvc))
+	// Phase 6: procure-to-pay — receipts and returns post stock through the
+	// same ledger seam sales will use.
+	purSvc := purchasing.NewService(conn, purchasing.NewRepo(conn),
+		purchasing.NewFinRepo(conn), catalogSvc, supSvc, branchSvc, invSvc)
 	return moduleServices{
 		settings: settingsStore, branches: branchSvc, locations: locationSvc,
 		terminals: terminalSvc, subs: subsSvc, registry: registrySvc, bt: btSvc,
 		roles: rolesSvc, rolesAccess: rolesAccess, approvals: apprSvc,
 		onboarding: onboardingSvc,
 		catalog:    catalogSvc, taxonomy: taxSvc, suppliers: supSvc,
-		inventory: invSvc,
+		inventory: invSvc, purchasing: purSvc,
 	}, nil
 }
 

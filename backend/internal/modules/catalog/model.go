@@ -19,7 +19,7 @@ const (
 	KindComposite = "composite"
 )
 
-// Tracking modes — how inventory (Phase 5) tracks this product's stock.
+// Tracking modes â€” how inventory (Phase 5) tracks this product's stock.
 const (
 	TrackQuantity   = "quantity"   // plain counted stock
 	TrackVariant    = "variant"    // per-variant rows
@@ -188,21 +188,43 @@ type Image struct {
 
 // Supplier is a vendor the tenant buys from (the `suppliers` module).
 type Supplier struct {
-	ID        uint64    `db:"id"`
-	TenantID  uint64    `db:"tenant_id"`
-	PublicID  string    `db:"public_id"`
-	Name      string    `db:"name"`
-	Phone     *string   `db:"phone"`
-	Email     *string   `db:"email"`
-	Status    string    `db:"status"`
-	CreatedAt time.Time `db:"created_at"`
-	UpdatedAt time.Time `db:"updated_at"`
+	ID           uint64           `db:"id"`
+	TenantID     uint64           `db:"tenant_id"`
+	PublicID     string           `db:"public_id"`
+	Name         string           `db:"name"`
+	Phone        *string          `db:"phone"`
+	Email        *string          `db:"email"`
+	TaxPIN       *string          `db:"tax_pin"` // KRA PIN
+	PaymentTerms *string          `db:"payment_terms"`
+	CreditLimit  *decimal.Decimal `db:"credit_limit"`
+	Address      *string          `db:"address"`
+	Notes        *string          `db:"notes"`
+	Status       string           `db:"status"`
+	CreatedAt    time.Time        `db:"created_at"`
+	UpdatedAt    time.Time        `db:"updated_at"`
 	// ProductCount is populated by ListSuppliers only.
-	ProductCount int `db:"product_count"`
+	ProductCount int               `db:"product_count"`
+	Contacts     []SupplierContact `db:"-"`
+}
+
+// SupplierContact is a named person at the supplier (names normalised —
+// never a free-text blob).
+type SupplierContact struct {
+	ID         uint64    `db:"id"`
+	TenantID   uint64    `db:"tenant_id"`
+	SupplierID uint64    `db:"supplier_id"`
+	FirstName  string    `db:"first_name"`
+	MiddleName *string   `db:"middle_name"`
+	LastName   string    `db:"last_name"`
+	Phone      *string   `db:"phone"`
+	Email      *string   `db:"email"`
+	Role       *string   `db:"role"`
+	IsPrimary  bool      `db:"is_primary"`
+	CreatedAt  time.Time `db:"created_at"`
 }
 
 // ProductSupplier links a product to a supplier's own SKU (their catalogue
-// code, not ours) — what a purchase order uses to reorder.
+// code, not ours) â€” what a purchase order uses to reorder.
 type ProductSupplier struct {
 	ProductID    uint64           `db:"product_id"`
 	SupplierID   uint64           `db:"supplier_id"`

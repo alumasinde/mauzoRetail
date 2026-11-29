@@ -138,19 +138,53 @@ type ComponentResponse struct {
 
 // SupplierResponse is the API shape of a supplier record.
 type SupplierResponse struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Phone        string `json:"phone"`
-	Email        string `json:"email"`
-	Status       string `json:"status"`
-	ProductCount int    `json:"product_count"`
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	Phone        string            `json:"phone"`
+	Email        string            `json:"email"`
+	TaxPIN       string            `json:"tax_pin,omitempty"`
+	PaymentTerms string            `json:"payment_terms,omitempty"`
+	CreditLimit  *string           `json:"credit_limit,omitempty"`
+	Address      string            `json:"address,omitempty"`
+	Notes        string            `json:"notes,omitempty"`
+	Status       string            `json:"status"`
+	ProductCount int               `json:"product_count"`
+	Contacts     []ContactResponse `json:"contacts,omitempty"`
 }
 
-// SupplierUpsert creates or renames a supplier.
+// SupplierUpsert creates or rewrites a supplier record.
 type SupplierUpsert struct {
-	Name  string `json:"name"`
-	Phone string `json:"phone"`
-	Email string `json:"email"`
+	Name         string  `json:"name"`
+	Phone        string  `json:"phone"`
+	Email        string  `json:"email"`
+	TaxPIN       string  `json:"tax_pin"`
+	PaymentTerms string  `json:"payment_terms"`
+	CreditLimit  *string `json:"credit_limit"` // decimal string; null/"" clears
+	Address      string  `json:"address"`
+	Notes        string  `json:"notes"`
+}
+
+// ContactUpsert adds or rewrites a supplier contact person.
+type ContactUpsert struct {
+	FirstName  string `json:"first_name"`
+	MiddleName string `json:"middle_name"`
+	LastName   string `json:"last_name"`
+	Phone      string `json:"phone"`
+	Email      string `json:"email"`
+	Role       string `json:"role"`
+	IsPrimary  bool   `json:"is_primary"`
+}
+
+// ContactResponse is the API shape of a supplier contact.
+type ContactResponse struct {
+	ID        uint64 `json:"id"`
+	Name      string `json:"name"` // display form
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Phone     string `json:"phone,omitempty"`
+	Email     string `json:"email,omitempty"`
+	Role      string `json:"role,omitempty"`
+	IsPrimary bool   `json:"is_primary"`
 }
 
 // ProductSupplierResponse is the API shape of a product's supplier link.

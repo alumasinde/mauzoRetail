@@ -22,7 +22,7 @@ column is ✅ and docs are updated).
 | 3 | Module registry & permissions | ✅ |
 | 4 | Catalogue: products, variants, units & barcodes | ✅ |
 | 5 | Inventory engine | ✅ |
-| 6 | Purchasing & suppliers | ⬜ |
+| 6 | Purchasing & suppliers | ✅ |
 | 7 | Sales, payments & POS operations | ⬜ |
 | 8 | Customers & credit accounts | ⬜ |
 | 9 | Returns, exchanges & refunds | ⬜ |
@@ -161,16 +161,16 @@ column is ✅ and docs are updated).
 
 | Feature | DB | API | UI | Tests | Status |
 |---|---|---|---|---|---|
-| Suppliers (KRA PIN, terms, credit limit; contact person normalised) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Purchase requisitions (optional) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Purchase orders: draft → approve → partial → received/closed | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Goods receipts — stock moves ONLY on receipt, never on PO | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Partial receipts + discrepancy recording | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier invoices (separate document from GRN) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier payments + allocations + credit notes | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier balances / payables derived from documents | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier price comparison + purchase history | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Supplier returns | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Suppliers (KRA PIN, terms, credit limit; contact person normalised) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Purchase requisitions (optional): draft → submitted → approved → converted | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Purchase orders: draft → approve → partial → received/closed | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Goods receipts — stock moves ONLY on receipt, never on PO | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Partial receipts + discrepancy recording (rejected qty + reason, never enters stock) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Supplier invoices (separate document from GRN, dup `invoice_no` per supplier blocked) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Supplier payments + allocations + credit notes | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Supplier balances / payables derived from documents | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Supplier price comparison + purchase history | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Supplier returns (outbound movements + auto credit note) | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ## Phase 7 — Sales, payments & POS operations
 

@@ -189,6 +189,13 @@ func (s *Service) locationOrDefault(ctx context.Context, q db.Querier, tenantID,
 	return s.repo.LocationByPublicID(ctx, tenantID, branchID, pub)
 }
 
+// LocationByPublicID resolves a location for callers posting through
+// PostStockInTx that also need the internal id on their own item rows
+// (purchasing receipts/returns); an empty pub resolves the branch default.
+func (s *Service) LocationByPublicID(ctx context.Context, tenantID, branchID uint64, pub string) (Location, error) {
+	return s.locationOrDefault(ctx, s.conn, tenantID, branchID, pub)
+}
+
 // post appends ledger rows and updates balances in one transaction. All stock
 // changes — receive, wastage, documents — funnel through here. Deadlocks and
 // lock-wait timeouts are retried as whole units.

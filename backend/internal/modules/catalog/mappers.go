@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"strconv"
+
+	"mauzoretail/pkg/names"
 )
 
 // ToCategoryResponse maps a Category to its API shape.
@@ -103,6 +105,47 @@ func ToSupplierResponse(s Supplier) SupplierResponse {
 	}
 	if s.Email != nil {
 		r.Email = *s.Email
+	}
+	if s.TaxPIN != nil {
+		r.TaxPIN = *s.TaxPIN
+	}
+	if s.PaymentTerms != nil {
+		r.PaymentTerms = *s.PaymentTerms
+	}
+	if s.CreditLimit != nil {
+		str := s.CreditLimit.String()
+		r.CreditLimit = &str
+	}
+	if s.Address != nil {
+		r.Address = *s.Address
+	}
+	if s.Notes != nil {
+		r.Notes = *s.Notes
+	}
+	for _, c := range s.Contacts {
+		r.Contacts = append(r.Contacts, ToContactResponse(c))
+	}
+	return r
+}
+
+// ToContactResponse maps a SupplierContact to its API shape.
+func ToContactResponse(c SupplierContact) ContactResponse {
+	name := names.PersonName{First: c.FirstName, Last: c.LastName}
+	if c.MiddleName != nil {
+		name.Middle = *c.MiddleName
+	}
+	r := ContactResponse{
+		ID: c.ID, Name: name.Display(), FirstName: c.FirstName,
+		LastName: c.LastName, IsPrimary: c.IsPrimary,
+	}
+	if c.Phone != nil {
+		r.Phone = *c.Phone
+	}
+	if c.Email != nil {
+		r.Email = *c.Email
+	}
+	if c.Role != nil {
+		r.Role = *c.Role
 	}
 	return r
 }

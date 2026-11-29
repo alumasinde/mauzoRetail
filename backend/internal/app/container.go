@@ -26,6 +26,7 @@ import (
 	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/purchasing"
 	"mauzoretail/internal/modules/registry"
 	"mauzoretail/internal/modules/roles"
 	"mauzoretail/internal/modules/settings"
@@ -96,6 +97,11 @@ type Container struct {
 	Inventory     *inventory.Service
 	InventoryH    *inventory.Handler
 	InventoryDocs *inventory.DocsHandler
+
+	// Phase 6 — purchasing & suppliers.
+	Purchasing    *purchasing.Service
+	PurchasingH   *purchasing.Handler
+	PurchasingFin *purchasing.FinHandler
 }
 
 // NewContainer builds the dependency graph: config → logger → pool → shared
@@ -218,6 +224,9 @@ func buildContainer(cfg config.Config, log *slog.Logger, conn *sqlx.DB,
 		Inventory:      svcs.inventory,
 		InventoryH:     inventory.NewHandler(svcs.inventory),
 		InventoryDocs:  inventory.NewDocsHandler(svcs.inventory),
+		Purchasing:     svcs.purchasing,
+		PurchasingH:    purchasing.NewHandler(svcs.purchasing),
+		PurchasingFin:  purchasing.NewFinHandler(svcs.purchasing),
 	}
 }
 
