@@ -1,7 +1,7 @@
 <script lang="ts">
   import '@mauzoretail/ui/tokens.css';
   import { Toaster, Icon } from '@mauzoretail/ui';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -9,6 +9,7 @@
   import { sidebar, hrefFor, iconFor } from '#lib/shell/routes.svelte.ts';
   import { dashboard } from '#lib/dashboard.svelte.ts';
   import { onboarding } from '#lib/onboarding.ts';
+  import { branch } from '#lib/branch.svelte.ts';
   import type { ProductRow } from '#lib/dashboard.svelte.ts';
   import { api } from '#lib/api.ts';
 
@@ -60,26 +61,36 @@
     if (!auth.token && !publicPage) goto(resolve('/login'));
     else if (auth.token && path === '/login') goto(resolve('/'));
     else if (auth.token && needsWizard === null) {
-      void onboarding
-        .state()
-        .then((st) => {
-          needsWizard = !st.done;
-          if (needsWizard && !wizardPage) goto(resolve('/onboarding'));
-        })
-        .catch(() => (needsWizard = false)); // 403/support actor — no wizard
+      void untrack(() =>
+        onboarding
+          .state()
+          .then((st) => {
+            needsWizard = !st.done;
+            if (needsWizard && !wizardPage) goto(resolve('/onboarding'));
+          })
+          .catch(() => (needsWizard = false)),
+      ); // 403/support actor — no wizard
     } else if (auth.token && needsWizard && !wizardPage) goto(resolve('/onboarding'));
     else if (auth.token && needsWizard === false && path === '/' && cashierOnly) goto(resolve('/pos'));
   });
 
-  // Sidebar + dashboard data load once the session is known, reload on switch.
+  // Sidebar, dashboard and branch context load once the session is known,
+  // reload on tenant switch; cleared on sign-out. untrack: the api client
+  // reads branch.current for X-Branch-Id on every request — letting those
+  // reads register here would make the loads' state writes re-trigger this
+  // effect forever.
   $effect(() => {
     if (auth.ready && auth.token) {
-      void sidebar.load();
-      void dashboard.load();
-      dashboard.startPolling();
+      untrack(() => {
+        void sidebar.load();
+        void dashboard.load();
+        void branch.load();
+        dashboard.startPolling();
+      });
     }
     if (auth.ready && !auth.token) {
       sidebar.sections = [];
+      branch.clear();
       dashboard.stopPolling();
     }
   });
@@ -239,6 +250,18 @@
           >
             {#each auth.myTenants as t (t.slug)}
               <option value={t.slug}>{t.name}</option>
+            {/each}
+          </select>
+        {/if}
+        {#if branch.all.length > 1}
+          <select
+            class="tenant-switch"
+            value={branch.current?.id ?? ''}
+            onchange={(e) => branch.select(e.currentTarget.value)}
+            aria-label="Working branch"
+          >
+            {#each branch.all as b (b.id)}
+              <option value={b.id}>{b.name}</option>
             {/each}
           </select>
         {/if}

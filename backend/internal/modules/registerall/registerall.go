@@ -45,6 +45,9 @@ import (
 	_ "mauzoretail/internal/modules/payments"
 	_ "mauzoretail/internal/modules/pos"
 	_ "mauzoretail/internal/modules/sales"
+
+	// Phase 12 — dashboard KPIs (perms registered now; endpoints land in Phase 12).
+	_ "mauzoretail/internal/modules/dashboard"
 )
 
 // init marks the permission registry complete: every module above has run its

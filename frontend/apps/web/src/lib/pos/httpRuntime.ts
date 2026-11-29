@@ -6,6 +6,7 @@ import { ApiError } from '@mauzoretail/api-client';
 import type {
   CashMovement,
   CashSession,
+  CatalogBrowse,
   Customer,
   MovementKind,
   PaymentMethod,
@@ -33,6 +34,15 @@ interface ProductRow {
   name: string;
   price: string;
   tracking_mode?: string;
+  category_id?: string | null;
+  category_name?: string | null;
+}
+
+interface CategoryRow {
+  id: string;
+  name: string;
+  sort: number;
+  product_count?: number;
 }
 
 /** getBranchId resolves the till's current branch public id (top-bar picker). */
@@ -99,8 +109,36 @@ export function createHttpRuntime(api: Client, getBranchId: () => string | undef
             name: p.name,
             price: p.price,
             tracking_mode: p.tracking_mode,
+            category_id: p.category_id,
+            category_name: p.category_name,
           })),
         ),
+
+    async browseCatalog(): Promise<CatalogBrowse> {
+      const [cats, rows] = await Promise.all([
+        api.get<CategoryRow[]>(`${t}/catalog/categories`),
+        api.get<ProductRow[]>(`${t}/catalog/products`, {
+          query: { status: 'active', per_page: 200 },
+        }),
+      ]);
+      return {
+        categories: cats.map((c) => ({
+          id: c.id,
+          name: c.name,
+          sort: c.sort,
+          product_count: c.product_count,
+        })),
+        products: rows.map((p) => ({
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          price: p.price,
+          tracking_mode: p.tracking_mode,
+          category_id: p.category_id,
+          category_name: p.category_name,
+        })),
+      };
+    },
 
     searchCustomers: (q: string) => api.get<Customer[]>(`${t}/customers`, { query: { q, per_page: 10 } }),
 

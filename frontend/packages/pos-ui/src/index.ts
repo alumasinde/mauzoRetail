@@ -3,6 +3,8 @@ export type {
   PosCapabilities,
   PrintJob,
   ProductLite,
+  PosCategory,
+  CatalogBrowse,
   CashMovement,
   CashSession,
   MovementKind,

@@ -54,6 +54,23 @@ export interface ProductLite {
   name: string;
   price: string;
   tracking_mode?: string;
+  /** Category fields are populated by browseCatalog for the grouped grid. */
+  category_id?: string | null;
+  category_name?: string | null;
+}
+
+/** A catalogue category for the POS browse grid. */
+export interface PosCategory {
+  id: string;
+  name: string;
+  sort: number;
+  product_count?: number;
+}
+
+/** Categories + active sellable products for the grouped browse grid. */
+export interface CatalogBrowse {
+  categories: PosCategory[];
+  products: ProductLite[];
 }
 
 /**
@@ -86,6 +103,9 @@ export interface PosRuntime {
   scan(code: string): Promise<ScanResult | null>;
   /** Text search for the product grid. */
   searchProducts(q: string): Promise<ProductLite[]>;
+  /** Categories + active products for the tap-to-add browse grid (optional —
+   * surfaces without a catalogue browse omit it and the grid stays hidden). */
+  browseCatalog?(): Promise<CatalogBrowse>;
   /** Customer lookup for credit sales (optional — exe may not have it). */
   searchCustomers?(q: string): Promise<Customer[]>;
 

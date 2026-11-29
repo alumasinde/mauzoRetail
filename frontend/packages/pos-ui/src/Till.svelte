@@ -8,9 +8,10 @@
     ScanResult,
     SaleInput,
   } from '@mauzoretail/types';
-  import type { PosRuntime } from './runtime';
+  import type { PosRuntime, ProductLite } from './runtime';
   import type { CartLine } from './cart';
   import ScanPane from './ScanPane.svelte';
+  import CatalogPane from './CatalogPane.svelte';
   import CartPane from './CartPane.svelte';
   import TenderPane from './TenderPane.svelte';
   import SessionPane from './SessionPane.svelte';
@@ -100,6 +101,16 @@
         serials: [],
       },
     ];
+  }
+
+  // Grid pick: a tapped tile becomes a unit-quantity scan result.
+  function addProduct(p: ProductLite) {
+    addScan({
+      source: 'sku',
+      product: { id: p.id, sku: p.sku, name: p.name, price: p.price, tracking_mode: p.tracking_mode },
+      quantity: '1',
+      price: p.price,
+    });
   }
 
   function bumpQty(a: string, b: string): string {
@@ -253,7 +264,14 @@
     <div class="selling">
       <section class="left">
         <ScanPane {runtime} onscan={addScan} />
-        <CartPane bind:cart />
+        {#if runtime.browseCatalog}
+          <CatalogPane {runtime} onpick={addProduct} />
+        {/if}
+      </section>
+      <aside class="order">
+        <div class="cartwrap">
+          <CartPane bind:cart />
+        </div>
         <div class="cartactions">
           <button class="ghost" onclick={parkCart} disabled={cart.length === 0 || busy}>
             Hold ({held.length})
@@ -270,17 +288,17 @@
             Clear
           </button>
         </div>
-      </section>
-      <TenderPane
-        {runtime}
-        {cart}
-        {methods}
-        {session}
-        {customer}
-        {busy}
-        oncharge={charge}
-        oncustomer={(c) => (customer = c)}
-      />
+        <TenderPane
+          {runtime}
+          {cart}
+          {methods}
+          {session}
+          {customer}
+          {busy}
+          oncharge={charge}
+          oncustomer={(c) => (customer = c)}
+        />
+      </aside>
     </div>
   {/if}
 
@@ -345,16 +363,36 @@
   }
   .selling {
     display: grid;
-    grid-template-columns: 1fr 340px;
+    grid-template-columns: 1fr minmax(360px, 30%);
     gap: var(--space-4, 1rem);
     padding: var(--space-4, 1rem);
     flex: 1;
-    align-items: start;
+    min-height: 0;
+    align-items: stretch;
   }
   .left {
     display: flex;
     flex-direction: column;
     gap: var(--space-3, 0.75rem);
+    min-width: 0;
+    min-height: 0;
+  }
+  .order {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3, 0.75rem);
+    min-height: 0;
+    max-height: calc(100vh - 110px);
+    position: sticky;
+    top: var(--space-4, 1rem);
+  }
+  .cartwrap {
+    flex: 1;
+    min-height: 140px;
+    overflow-y: auto;
+  }
+  .cartwrap :global(.cart) {
+    min-height: 100%;
   }
   .cartactions {
     display: flex;

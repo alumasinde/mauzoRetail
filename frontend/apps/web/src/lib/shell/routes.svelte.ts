@@ -57,6 +57,11 @@ const SHIPPED = new Set([
   '/approvals',
   '/onboarding',
   '/terminals',
+  '/sales',
+  '/payments',
+  '/customers',
+  '/suppliers',
+  '/purchasing',
 ]);
 
 // Backend nav icons → ui icon names (Icon.svelte).
@@ -130,7 +135,8 @@ class Sidebar {
       this.sections = Object.values(grouped).sort((a, b) => (order[a.key] ?? 0) - (order[b.key] ?? 0));
       this.loaded = true;
     } catch {
-      this.sections = [];
+      // Keep the last known sections on transient failures — blanking them
+      // flashes an empty sidebar on every failed refresh.
       this.loaded = true;
     }
   }

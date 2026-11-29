@@ -72,7 +72,7 @@ class Dashboard {
     const [ov, br, co, mem, cat, act, prod] = await Promise.allSettled([
       api.get<CatalogOverview>('/api/v1/t/catalog/overview'),
       api.get<BranchRow[]>('/api/v1/t/branches'),
-      api.get<CountyRow[]>('/api/v1/t/branches/counties'),
+      api.get<CountyRow[]>('/api/v1/t/counties'),
       api.get<MemberRow[]>('/api/v1/t/users'),
       api.get<CategoryRow[]>('/api/v1/t/catalog/categories'),
       api.get<ActivityRow[]>('/api/v1/t/audit-logs', { query: { page_size: 8 } }),
