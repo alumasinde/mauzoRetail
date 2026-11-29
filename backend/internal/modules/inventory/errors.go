@@ -24,4 +24,5 @@ var (
 	ErrDuplicateSerial  = httpx.NewError(409, "duplicate_serial", "That serial number or IMEI is already registered.")
 	ErrSerialsRequired  = httpx.NewError(422, "serials_required", "Serialized products need one serial/IMEI per unit received.")
 	ErrSerialsForbidden = httpx.NewError(422, "serials_forbidden", "Only serialized products take serial numbers.")
+	ErrSerialNotInStock = httpx.NewError(409, "serial_not_in_stock", "That unit is not in stock (already sold or moved).")
 )

@@ -15,12 +15,16 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/customers"
 	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/payments"
+	"mauzoretail/internal/modules/pos"
 	"mauzoretail/internal/modules/purchasing"
 	"mauzoretail/internal/modules/registry"
 	"mauzoretail/internal/modules/roles"
+	"mauzoretail/internal/modules/sales"
 	"mauzoretail/internal/modules/subscriptions"
 	"mauzoretail/internal/modules/tenants"
 	"mauzoretail/internal/modules/terminals"
@@ -32,6 +36,7 @@ import (
 // Phase 2 (settings, profiles, plans, org, wizard) and Phase 3 (registry,
 // RBAC, approvals).
 type moduleServices struct {
+	conn        *sqlx.DB
 	settings    *coresettings.Store
 	branches    *branches.Service
 	locations   *locations.Service
@@ -48,6 +53,10 @@ type moduleServices struct {
 	suppliers   *catalog.SupplierService
 	inventory   *inventory.Service
 	purchasing  *purchasing.Service
+	customers   *customers.Service
+	payments    *payments.Service
+	sales       *sales.Service
+	pos         *pos.Service
 }
 
 // wireModules builds the feature-module services and links them back into the
@@ -107,13 +116,29 @@ func wireModules(conn *sqlx.DB, cfg config.Config, tenantSvc *tenants.Service, a
 	// same ledger seam sales will use.
 	purSvc := purchasing.NewService(conn, purchasing.NewRepo(conn),
 		purchasing.NewFinRepo(conn), catalogSvc, supSvc, branchSvc, invSvc)
+	// Phase 7: sell side. payments and sales reference each other (checkout
+	// posts tenders; collections allocate to sales) — linked post-construction.
+	// The same Checkout serves /t and /pos.
+	custSvc := customers.NewService(customers.NewRepo(conn))
+	custSvc.SetProducts(catalogSvc) // group price-list rows resolve products
+	paySvc := payments.NewService(conn, payments.NewRepo(conn), custSvc)
+	salesSvc := sales.NewService(conn, sales.NewRepo(conn),
+		catalogSvc, custSvc, branchSvc, terminalSvc, invSvc, paySvc, rolesSvc, tenantSvc)
+	paySvc.SetSales(salesSvc)
+	salesSvc.SetTaxResolver(taxResolver(settingsStore))
+	salesSvc.SetReceiptSettings(receiptSettings(settingsStore))
+	posSvc := pos.NewService(conn, pos.NewRepo(conn),
+		terminalSvc, branchSvc, catalogSvc, salesSvc, paySvc, rolesSvc)
+	salesSvc.SetSessions(posSvc)
 	return moduleServices{
+		conn:     conn,
 		settings: settingsStore, branches: branchSvc, locations: locationSvc,
 		terminals: terminalSvc, subs: subsSvc, registry: registrySvc, bt: btSvc,
 		roles: rolesSvc, rolesAccess: rolesAccess, approvals: apprSvc,
 		onboarding: onboardingSvc,
 		catalog:    catalogSvc, taxonomy: taxSvc, suppliers: supSvc,
 		inventory: invSvc, purchasing: purSvc,
+		customers: custSvc, payments: paySvc, sales: salesSvc, pos: posSvc,
 	}, nil
 }
 
@@ -147,5 +172,37 @@ func scaleResolver(settings *coresettings.Store) catalog.ScaleResolver {
 			cfg.Prefixes = prefixes
 		}
 		return cfg
+	}
+}
+
+// taxResolver reads the tenant's tax.prices_include_vat setting — VAT-inclusive
+// pricing is the default until the tenant opts out.
+func taxResolver(settings *coresettings.Store) func(ctx context.Context, tenantID uint64) bool {
+	return func(ctx context.Context, tenantID uint64) bool {
+		e, err := settings.Get(ctx, tenantID, "tax.prices_include_vat")
+		if err != nil {
+			return true
+		}
+		var inclusive bool
+		if json.Unmarshal(e.Value, &inclusive) != nil {
+			return true
+		}
+		return inclusive
+	}
+}
+
+// receiptSettings reads receipt.footer and receipt.paper_width for printed
+// documents.
+func receiptSettings(settings *coresettings.Store) func(ctx context.Context, tenantID uint64) (string, int) {
+	return func(ctx context.Context, tenantID uint64) (string, int) {
+		footer := ""
+		if e, err := settings.Get(ctx, tenantID, "receipt.footer"); err == nil {
+			_ = json.Unmarshal(e.Value, &footer)
+		}
+		mm := 80
+		if e, err := settings.Get(ctx, tenantID, "receipt.paper_width"); err == nil {
+			_ = json.Unmarshal(e.Value, &mm)
+		}
+		return footer, mm
 	}
 }

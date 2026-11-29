@@ -23,12 +23,16 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/customers"
 	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/payments"
+	"mauzoretail/internal/modules/pos"
 	"mauzoretail/internal/modules/purchasing"
 	"mauzoretail/internal/modules/registry"
 	"mauzoretail/internal/modules/roles"
+	"mauzoretail/internal/modules/sales"
 	"mauzoretail/internal/modules/settings"
 	"mauzoretail/internal/modules/subscriptions"
 	"mauzoretail/internal/modules/supportaccess"
@@ -52,7 +56,7 @@ type Container struct {
 	// Probes (core, always on).
 	System *system.Handler
 
-	// Phase 1 — identity, tenancy, audit.
+	// identity, tenancy, audit.
 	Auth          *auth.Service
 	AuthH         *auth.Handler
 	Tenants       *tenants.Service
@@ -65,7 +69,7 @@ type Container struct {
 	SupportH      *supportaccess.Handler
 	AuditH        *auditmod.Handler
 
-	// Phase 2 — profiles, plans, org & onboarding.
+	// profiles, plans, org & onboarding.
 	Settings       *coresettings.Store
 	SettingsH      *settings.Handler
 	BusinessTypes  *businesstypes.Service
@@ -88,20 +92,30 @@ type Container struct {
 	Onboarding     *onboarding.Service
 	OnboardingH    *onboarding.Handler
 
-	// Phase 4 — catalogue.
+	// catalogue.
 	Catalog    *catalog.Service
 	CatalogH   *catalog.Handler
 	CatalogTax *catalog.TaxonomyHandler
 
-	// Phase 5 — inventory engine.
+	// inventory engine.
 	Inventory     *inventory.Service
 	InventoryH    *inventory.Handler
 	InventoryDocs *inventory.DocsHandler
 
-	// Phase 6 — purchasing & suppliers.
+	// purchasing & suppliers.
 	Purchasing    *purchasing.Service
 	PurchasingH   *purchasing.Handler
 	PurchasingFin *purchasing.FinHandler
+
+	// sales, payments & POS.
+	Customers  *customers.Service
+	CustomersH *customers.Handler
+	Payments   *payments.Service
+	PaymentsH  *payments.Handler
+	Sales      *sales.Service
+	SalesH     *sales.Handler
+	POS        *pos.Service
+	POSH       *pos.Handler
 }
 
 // NewContainer builds the dependency graph: config → logger → pool → shared
@@ -227,7 +241,39 @@ func buildContainer(cfg config.Config, log *slog.Logger, conn *sqlx.DB,
 		Purchasing:     svcs.purchasing,
 		PurchasingH:    purchasing.NewHandler(svcs.purchasing),
 		PurchasingFin:  purchasing.NewFinHandler(svcs.purchasing),
+		Customers:      svcs.customers,
+		CustomersH:     customersHandler(svcs),
+		Payments:       svcs.payments,
+		PaymentsH:      payments.NewHandler(svcs.payments),
+		Sales:          svcs.sales,
+		SalesH:         sales.NewHandler(svcs.sales),
+		POS:            svcs.pos,
+		POSH:           pos.NewHandler(svcs.pos),
 	}
+}
+
+// customersHandler wires the customers handler with the payments/sales-derived
+// reads: outstanding balance, account statement, receivables aging and
+// purchase history.
+func customersHandler(svcs moduleServices) *customers.Handler {
+	h := customers.NewHandler(svcs.customers)
+	h.SetOutstanding(func(ctx context.Context, tenantID, customerID uint64) (string, error) {
+		bal, err := svcs.payments.CustomerOutstanding(ctx, svcs.conn, tenantID, customerID)
+		if err != nil {
+			return "", err
+		}
+		return bal.String(), nil
+	})
+	h.SetStatement(func(ctx context.Context, tenantID, customerID uint64, from, to string) (any, error) {
+		return svcs.payments.CustomerStatement(ctx, tenantID, customerID, from, to)
+	})
+	h.SetReceivables(func(ctx context.Context, tenantID uint64) (any, error) {
+		return svcs.payments.Receivables(ctx, tenantID)
+	})
+	h.SetHistory(func(ctx context.Context, tenantID, customerID uint64) (any, error) {
+		return svcs.sales.CustomerHistory(ctx, tenantID, customerID)
+	})
+	return h
 }
 
 // catalogHandler wires the product handler with its branch resolver.

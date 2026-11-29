@@ -19,12 +19,16 @@ import (
 	"mauzoretail/internal/modules/branches"
 	"mauzoretail/internal/modules/businesstypes"
 	"mauzoretail/internal/modules/catalog"
+	"mauzoretail/internal/modules/customers"
 	"mauzoretail/internal/modules/inventory"
 	"mauzoretail/internal/modules/locations"
 	"mauzoretail/internal/modules/onboarding"
+	"mauzoretail/internal/modules/payments"
+	"mauzoretail/internal/modules/pos"
 	"mauzoretail/internal/modules/purchasing"
 	"mauzoretail/internal/modules/registry"
 	"mauzoretail/internal/modules/roles"
+	"mauzoretail/internal/modules/sales"
 	"mauzoretail/internal/modules/settings"
 	"mauzoretail/internal/modules/subscriptions"
 	"mauzoretail/internal/modules/supportaccess"
@@ -107,14 +111,23 @@ func tenantRoutes(r chi.Router, c *app.Container) {
 			catalog.TenantRoutes(r, c.CatalogH, c.CatalogTax)
 			inventory.TenantRoutes(r, c.InventoryH, c.InventoryDocs)
 			purchasing.TenantRoutes(r, c.PurchasingH, c.PurchasingFin)
+			customers.TenantRoutes(r, c.CustomersH)
+			payments.TenantRoutes(r, c.PaymentsH)
+			sales.TenantRoutes(r, c.SalesH)
 		})
 	})
 }
 
 // posRoutes is the terminal + cashier device context: nav /pos and
-// MauzoRetailPOS.exe share these endpoints (ADR 0002).
-func posRoutes(_ chi.Router, c *app.Container) {
-	_ = c // mounted in Phase 7 (POS terminal pairing + sync)
+// MauzoRetailPOS.exe share these endpoints (ADR 0002). Phase 7 mounts the
+// tenant-user cashier surface (browser till); the exe's terminal-actor auth
+// joins with offline sync.
+func posRoutes(r chi.Router, c *app.Container) {
+	r.Group(func(r chi.Router) {
+		r.Use(mw.Authenticate(c.Auth))
+		r.Use(mw.RequireActorAny(identity.ActorUser))
+		pos.Routes(r, c.POSH)
+	})
 }
 
 // webhookRoutes handles provider callbacks (M-Pesa Daraja, eTIMS): verified by

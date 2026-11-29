@@ -11,6 +11,13 @@ const (
 	StatusDisabled = "disabled"
 )
 
+// Device types: a browser terminal self-registers from the web POS; a
+// desktop terminal is the paired Windows exe.
+const (
+	DeviceBrowser = "browser"
+	DeviceDesktop = "desktop"
+)
+
 // Terminal is one POS device registration at a branch.
 type Terminal struct {
 	ID          uint64     `db:"id"`
@@ -18,7 +25,9 @@ type Terminal struct {
 	BranchID    uint64     `db:"branch_id"`
 	PublicID    string     `db:"public_id"`
 	Name        string     `db:"name"`
+	DeviceType  string     `db:"device_type"` // browser | desktop
 	Status      string     `db:"status"`
+	DeviceKey   *string    `db:"device_key"` // browser install id (find-or-create anchor)
 	DeviceName  *string    `db:"device_name"`
 	ActivatedAt *time.Time `db:"activated_at"`
 	LastSeenAt  *time.Time `db:"last_seen_at"`

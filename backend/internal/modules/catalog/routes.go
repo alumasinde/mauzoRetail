@@ -12,7 +12,8 @@ import (
 func TenantRoutes(r chi.Router, h *Handler, th *TaxonomyHandler) {
 	r.Route("/catalog", func(r chi.Router) {
 		r.With(mw.Can(PermProductView)).Get("/overview", h.Overview)
-		r.With(mw.Can(PermProductView)).Get("/products", h.List)
+		// pos.use cashiers search the catalogue from the till (read-only).
+		r.With(mw.CanAny(PermProductView, "pos.use")).Get("/products", h.List)
 		r.With(mw.Can(PermProductManage)).Post("/products", h.Create)
 		r.With(mw.Can(PermImport)).Post("/products/import", h.Import)
 		r.With(mw.Can(PermImport)).Get("/products/export", h.Export)

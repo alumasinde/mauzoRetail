@@ -17,11 +17,11 @@ type Repo struct {
 // NewRepo builds a Repo.
 func NewRepo(conn *sqlx.DB) *Repo { return &Repo{db: conn} }
 
-const cols = `id, tenant_id, branch_id, public_id, name, status, device_name, activated_at, last_seen_at,
-	activation_code_expires_at, created_at, updated_at`
+const cols = `id, tenant_id, branch_id, public_id, name, device_type, status, device_key, device_name,
+	activated_at, last_seen_at, activation_code_expires_at, created_at, updated_at`
 
-const colsJoin = `t.id, t.tenant_id, t.branch_id, t.public_id, t.name, t.status, t.device_name, t.activated_at,
-	t.last_seen_at, t.activation_code_expires_at, t.created_at, t.updated_at`
+const colsJoin = `t.id, t.tenant_id, t.branch_id, t.public_id, t.name, t.device_type, t.status, t.device_key,
+	t.device_name, t.activated_at, t.last_seen_at, t.activation_code_expires_at, t.created_at, t.updated_at`
 
 // SetActivationCode stores the hashed one-time code and its expiry; a nil
 // hash clears any waiting code.
@@ -83,12 +83,60 @@ func (r *Repo) ByPublicID(ctx context.Context, tenantID uint64, publicID string)
 	return t, err
 }
 
+// ByID loads one terminal by internal id.
+func (r *Repo) ByID(ctx context.Context, tenantID, id uint64) (Terminal, error) {
+	var t Terminal
+	err := r.db.GetContext(ctx, &t,
+		`SELECT `+cols+` FROM pos_terminals WHERE tenant_id = ? AND id = ?`, tenantID, id)
+	return t, err
+}
+
+// ByDeviceKey finds the browser terminal bound to an install key.
+func (r *Repo) ByDeviceKey(ctx context.Context, tenantID uint64, key string) (Terminal, error) {
+	var t Terminal
+	err := r.db.GetContext(ctx, &t,
+		`SELECT `+cols+` FROM pos_terminals WHERE tenant_id = ? AND device_key = ?`, tenantID, key)
+	return t, err
+}
+
+// CreateDevice inserts a terminal with its device identity (browser
+// registration — find-or-create keyed on device_key).
+func (r *Repo) CreateDevice(ctx context.Context, t *Terminal) error {
+	res, err := r.db.ExecContext(ctx,
+		`INSERT INTO pos_terminals (tenant_id, branch_id, public_id, name, device_type,
+			status, device_key, device_name, activated_at, last_seen_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.TenantID, t.BranchID, t.PublicID, t.Name, t.DeviceType, t.Status,
+		t.DeviceKey, t.DeviceName, t.ActivatedAt, t.LastSeenAt)
+	if err != nil {
+		return err
+	}
+	id, _ := res.LastInsertId()
+	t.ID = db.U64(id)
+	return nil
+}
+
+// TouchLastSeen heartbeats a terminal.
+func (r *Repo) TouchLastSeen(ctx context.Context, terminalID uint64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE pos_terminals SET last_seen_at = NOW(3) WHERE id = ?`, terminalID)
+	return err
+}
+
+// MoveBranch reassigns a device-key terminal to the branch the cashier picks
+// (a shared browser install follows the operator's branch).
+func (r *Repo) MoveBranch(ctx context.Context, terminalID, branchID uint64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE pos_terminals SET branch_id = ? WHERE id = ?`, branchID, terminalID)
+	return err
+}
+
 // Create inserts a terminal and hydrates the row.
 func (r *Repo) Create(ctx context.Context, t *Terminal) error {
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO pos_terminals (tenant_id, branch_id, public_id, name, status)
-		 VALUES (?, ?, ?, ?, ?)`,
-		t.TenantID, t.BranchID, t.PublicID, t.Name, t.Status)
+		`INSERT INTO pos_terminals (tenant_id, branch_id, public_id, name, device_type, status)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		t.TenantID, t.BranchID, t.PublicID, t.Name, t.DeviceType, t.Status)
 	if err != nil {
 		return err
 	}

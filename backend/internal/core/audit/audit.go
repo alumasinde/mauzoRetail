@@ -11,6 +11,7 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/jmoiron/sqlx"
 
+	"mauzoretail/internal/core/db"
 	"mauzoretail/internal/core/identity"
 )
 
@@ -63,6 +64,29 @@ func (w *Writer) Log(ctx context.Context, e Entry) {
 	if err != nil {
 		w.log.Error("audit: insert failed", "action", e.Action, "err", err)
 	}
+}
+
+// Insert writes one entry inside q's transaction (or pool) and returns the
+// error — unlike Log it propagates, so transactional writers (sale checkout)
+// make the audit row part of the atomic write.
+func Insert(ctx context.Context, q db.Querier, e Entry) error {
+	var data any
+	if e.Data != nil {
+		b, err := json.Marshal(e.Data)
+		if err != nil {
+			return err
+		}
+		data = string(b)
+	}
+	_, err := q.ExecContext(ctx,
+		`INSERT INTO audit_logs
+		 (tenant_id, branch_id, actor_type, actor_id, supervisor_id, action,
+		  entity_type, entity_id, data, ip_address, user_agent, request_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.TenantID, e.BranchID, e.ActorType, e.ActorID, e.SupervisorID, e.Action,
+		nilIfEmpty(e.EntityType), nilIfEmpty(e.EntityID), data,
+		nilIfEmpty(e.IPAddress), nilIfEmpty(e.UserAgent), nilIfEmpty(e.RequestID))
+	return err
 }
 
 // FromRequest fills actor, IP, user-agent and request ID fields from the request

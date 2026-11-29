@@ -549,6 +549,67 @@ func (r *Repo) LookupSerial(ctx context.Context, tenantID uint64, code string) (
 	return s, err
 }
 
+// SerialByCodeForUpdate locks one serialized unit by serial number or IMEI
+// inside q's transaction. Callers must check status/branch before mutating.
+func (r *Repo) SerialByCodeForUpdate(ctx context.Context, q db.Querier, tenantID uint64, code string) (Serial, error) {
+	var s Serial
+	err := q.GetContext(ctx, &s,
+		`SELECT * FROM inventory_serials
+		 WHERE tenant_id=? AND (serial_no=? OR imei1=? OR imei2=?) LIMIT 1 FOR UPDATE`,
+		tenantID, code, code, code)
+	if db.IsNotFound(err) {
+		return s, ErrSerialNotFound
+	}
+	return s, err
+}
+
+// MarkSerialSold flips a locked unit to sold and stamps the moving document.
+// Fails cleanly when the row is not in stock.
+func (r *Repo) MarkSerialSold(ctx context.Context, q db.Querier, serialID uint64, refType, refPublicID string) error {
+	res, err := q.ExecContext(ctx,
+		`UPDATE inventory_serials SET status='sold', ref_type=?, ref_public_id=?
+		 WHERE id=? AND status='in_stock'`,
+		refType, refPublicID, serialID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrSerialNotInStock
+	}
+	return nil
+}
+
+// MarkSerialInStock returns a sold unit to stock when its sale is voided.
+// Guards on the owning document so a restock can never free a unit another
+// sale sold.
+func (r *Repo) MarkSerialInStock(ctx context.Context, q db.Querier, serialID uint64, refPublicID string) error {
+	res, err := q.ExecContext(ctx,
+		`UPDATE inventory_serials SET status='in_stock', ref_type=NULL, ref_public_id=NULL
+		 WHERE id=? AND status='sold' AND ref_type='sale' AND ref_public_id=?`,
+		serialID, refPublicID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrSerialNotInStock
+	}
+	return nil
+}
+
+// AvailableQty sums sellable stock (qty − reserved) for a product at a branch
+// across all its locations.
+func (r *Repo) AvailableQty(ctx context.Context, q db.Querier, tenantID, branchID, productID, variantID uint64) (decimal.Decimal, error) {
+	var qty decimal.NullDecimal
+	err := q.GetContext(ctx, &qty,
+		`SELECT COALESCE(SUM(qty - reserved_qty), 0) FROM inventory_balances
+		 WHERE tenant_id=? AND branch_id=? AND product_id=? AND variant_id=?`,
+		tenantID, branchID, productID, variantID)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return qty.Decimal, nil
+}
+
 // AddReserved adjusts reserved_qty by a signed delta, guarded so reserved
 // stock never exceeds on-hand (reserve) or drops below zero (release). m
 // carries the balance-row key.

@@ -47,6 +47,7 @@ var posBasics = []string{
 	"pos.use", "pos.session.open", "pos.session.close",
 	"catalog.product.view", "inventory.stock.view",
 	"customers.customer.view", "customers.customer.manage",
+	"payments.payment.view", "payments.payment.collect",
 }
 
 // RoleTemplates is the default role set (docs/permissions.md §2).
@@ -62,8 +63,9 @@ var RoleTemplates = []RoleTemplate{
 		Grants: []string{
 			"dashboard.*", "settings.*", "registry.*", "branches.*", "locations.*",
 			"users.*", "roles.*", "terminals.*", "catalog.*", "pricing.*", "inventory.*",
-			"suppliers.*", "purchasing.*", "pos.*", "sales.*", "returns.*",
-			"customers.customer.*", "finance.account.view", "finance.expense.create",
+			"suppliers.*", "purchasing.*", "pos.*", "sales.*", "returns.*", "payments.*",
+			"customers.customer.*", "customers.group.*",
+			"finance.account.view", "finance.expense.create",
 			"reports.*", "mpesa.*", "etims.*", "sync.*", "audit.log.view",
 			"approvals.*", "sso.*", "integrations.*", "accountingexport.*",
 			"privacy.*", "electronics.*",
@@ -83,6 +85,7 @@ var RoleTemplates = []RoleTemplate{
 			"sales.void.create", "sales.credit.create", "sales.quote.manage",
 			"returns.return.create", "returns.refund.approve",
 			"pos.session.review",
+			"payments.payment.void",
 			"finance.expense.create",
 			"reports.*", "mpesa.reconcile.manage", "etims.queue.manage",
 			"sync.conflict.resolve",
@@ -99,6 +102,7 @@ var RoleTemplates = []RoleTemplate{
 			"pos.session.review", "pos.drawer.open_no_sale",
 			"sales.sale.view", "sales.discount.apply", "sales.price.override",
 			"sales.void.create", "sales.credit.create",
+			"payments.payment.void",
 			"returns.return.create",
 			"reports.sales.view",
 		}, posBasics...),
@@ -135,7 +139,7 @@ var RoleTemplates = []RoleTemplate{
 		Code: RoleAccountant, Name: "Accountant", AllBranches: true,
 		Description: "Finance: accounts, expenses, receivables/payables, credit limits and reconciliation.",
 		Grants: []string{
-			"dashboard.owner.view", "finance.*", "customers.*",
+			"dashboard.owner.view", "finance.*", "customers.*", "payments.*",
 			"customers.credit.approve",
 			"sales.sale.view", "purchasing.payment.create", "pos.session.review",
 			"mpesa.reconcile.manage", "etims.queue.manage",

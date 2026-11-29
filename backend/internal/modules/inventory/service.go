@@ -492,6 +492,65 @@ func (s *Service) LookupSerial(ctx context.Context, actor identity.Actor, code s
 	return sr, nil
 }
 
+// ---- POS seams ----------------------------------------------------------------
+
+// SellSerialsInTx resolves scanned codes to physical units at branchID, locks
+// each row, verifies it is in stock at that branch and marks it sold — all
+// inside the caller's transaction (the sale and the serial flip commit or
+// roll back together). Returns the locked units for sale_item_serials rows.
+func (s *Service) SellSerialsInTx(ctx context.Context, tx *sqlx.Tx, tenantID, branchID uint64,
+	codes []string, refPublicID string) ([]Serial, error) {
+	out := make([]Serial, 0, len(codes))
+	for _, code := range codes {
+		sr, err := s.repo.SerialByCodeForUpdate(ctx, tx, tenantID, code)
+		if err != nil {
+			return nil, err
+		}
+		if sr.BranchID != branchID || sr.Status != SerialInStock {
+			return nil, ErrSerialNotInStock
+		}
+		if err := s.repo.MarkSerialSold(ctx, tx, sr.ID, "sale", refPublicID); err != nil {
+			return nil, err
+		}
+		out = append(out, sr)
+	}
+	return out, nil
+}
+
+// ReturnSerialsInTx returns units sold by refPublicID to stock inside the
+// caller's transaction — the compensating half of SellSerialsInTx on a sale
+// void. A unit sold by another document fails the whole call.
+func (s *Service) ReturnSerialsInTx(ctx context.Context, tx *sqlx.Tx, serialIDs []uint64, refPublicID string) error {
+	for _, id := range serialIDs {
+		if err := s.repo.MarkSerialInStock(ctx, tx, id, refPublicID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AvailableQty reports sellable stock (on hand − reserved) for a product at a
+// branch. Public ids resolve to internal ids here so POS stays public-only.
+func (s *Service) AvailableQty(ctx context.Context, tenantID, branchID uint64, productPub, variantPub string) (decimal.Decimal, error) {
+	p, err := s.products.Get(ctx, tenantID, productPub)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	var variantID uint64
+	if variantPub != "" {
+		for _, v := range p.Variants {
+			if v.PublicID == variantPub {
+				variantID = v.ID
+				break
+			}
+		}
+		if variantID == 0 {
+			return decimal.Zero, httpx.ErrValidation.WithDetails(map[string]any{"variant_id": "unknown variant"})
+		}
+	}
+	return s.repo.AvailableQty(ctx, s.conn, tenantID, branchID, p.ID, variantID)
+}
+
 // ---- reservations -----------------------------------------------------------
 
 // Reserve commits on-hand stock to an order or terminal allocation —

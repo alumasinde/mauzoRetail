@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"mauzoretail/internal/core/db"
 	"mauzoretail/internal/core/httpx"
 	"mauzoretail/internal/core/security"
 )
@@ -66,6 +67,16 @@ type IssuedCode struct {
 	Repair bool `json:"repair"`
 }
 
+// TerminalByPublicID resolves a terminal public id to its internal id — the
+// seam sales/POS use to tag till documents.
+func (s *Service) TerminalByPublicID(ctx context.Context, tenantID uint64, publicID string) (uint64, error) {
+	t, err := s.repo.ByPublicID(ctx, tenantID, publicID)
+	if err != nil {
+		return 0, ErrNotFound
+	}
+	return t.ID, nil
+}
+
 // List returns the tenant's terminals.
 func (s *Service) List(ctx context.Context, tenantID uint64) ([]Terminal, error) {
 	return s.repo.List(ctx, tenantID)
@@ -98,11 +109,71 @@ func (s *Service) CreateAt(ctx context.Context, tenantID uint64, req CreateReque
 		return Terminal{}, ErrBranchForbidden
 	}
 	t := Terminal{
-		TenantID: tenantID, BranchID: branchID,
+		TenantID: tenantID, BranchID: branchID, DeviceType: DeviceDesktop,
 		PublicID: security.NewPublicID(), Name: name, Status: StatusPending,
 	}
 	if err := s.repo.Create(ctx, &t); err != nil {
 		return Terminal{}, err
+	}
+	return t, nil
+}
+
+// RegisterBrowser finds-or-creates the browser terminal for a device key at
+// branchID — the web POS calls this on landing so every browser install gets
+// its own till identity (cash sessions, heartbeat, revocation). A device key
+// that arrives at a different branch follows the operator.
+func (s *Service) RegisterBrowser(ctx context.Context, tenantID, branchID uint64, deviceKey, name string) (Terminal, error) {
+	if t, err := s.repo.ByDeviceKey(ctx, tenantID, deviceKey); err == nil {
+		if t.Status == StatusDisabled {
+			return Terminal{}, ErrIsDisabled
+		}
+		if t.BranchID != branchID {
+			if err := s.repo.MoveBranch(ctx, t.ID, branchID); err != nil {
+				return Terminal{}, err
+			}
+		}
+		if err := s.repo.TouchLastSeen(ctx, t.ID); err != nil {
+			return Terminal{}, err
+		}
+		return s.repo.ByID(ctx, tenantID, t.ID)
+	} else if !db.IsNotFound(err) {
+		return Terminal{}, err
+	}
+	now := time.Now()
+	t := Terminal{
+		TenantID: tenantID, BranchID: branchID, DeviceType: DeviceBrowser,
+		PublicID: security.NewPublicID(), Name: name, Status: StatusActive,
+		DeviceKey: &deviceKey, ActivatedAt: &now, LastSeenAt: &now,
+	}
+	if err := s.repo.CreateDevice(ctx, &t); err != nil {
+		// A concurrent registration won the unique-key race — read theirs.
+		if existing, ierr := s.repo.ByDeviceKey(ctx, tenantID, deviceKey); ierr == nil {
+			return existing, nil
+		}
+		return Terminal{}, err
+	}
+	return s.repo.ByID(ctx, tenantID, t.ID)
+}
+
+// Heartbeat stamps a terminal's last_seen_at.
+func (s *Service) Heartbeat(ctx context.Context, tenantID uint64, publicID string) error {
+	t, err := s.repo.ByPublicID(ctx, tenantID, publicID)
+	if err != nil {
+		return ErrNotFound
+	}
+	return s.repo.TouchLastSeen(ctx, t.ID)
+}
+
+// ByID loads one terminal by internal id (session integrity checks).
+func (s *Service) ByID(ctx context.Context, tenantID, id uint64) (Terminal, error) {
+	return s.repo.ByID(ctx, tenantID, id)
+}
+
+// Get loads one terminal by public id.
+func (s *Service) Get(ctx context.Context, tenantID uint64, publicID string) (Terminal, error) {
+	t, err := s.repo.ByPublicID(ctx, tenantID, publicID)
+	if err != nil {
+		return Terminal{}, ErrNotFound
 	}
 	return t, nil
 }

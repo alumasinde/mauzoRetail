@@ -329,3 +329,21 @@ func (s *Service) RoleIDByCode(ctx context.Context, tenantID uint64, code string
 func (s *Service) CountActiveWithRole(ctx context.Context, tenantID, roleID uint64) (int, error) {
 	return s.repo.CountActiveWithRole(ctx, tenantID, roleID)
 }
+
+// LimitsByRoleID returns a role's monetary caps for checkout enforcement —
+// the discount ceiling, refund cap and cash-out cap sales/POS check against.
+// A zero or unknown role yields zero caps (unlimited), matching locked-owner
+// semantics where limits are nil.
+func (s *Service) LimitsByRoleID(ctx context.Context, tenantID, roleID uint64) (Limits, error) {
+	if roleID == 0 {
+		return Limits{}, nil
+	}
+	r, err := s.repo.ByID(ctx, tenantID, roleID)
+	if db.IsNotFound(err) {
+		return Limits{}, nil
+	}
+	if err != nil {
+		return Limits{}, err
+	}
+	return r.Limits(), nil
+}

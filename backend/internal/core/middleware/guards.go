@@ -48,6 +48,33 @@ func Can(perm string) func(http.Handler) http.Handler {
 	}
 }
 
+// CanAny allows the request when the actor holds any of perms — for endpoints
+// shared between roles (the till cashier's pos.use and the back-office
+// sales.sale.view both reach checkout). Panics on unregistered permissions.
+func CanAny(perms ...string) func(http.Handler) http.Handler {
+	for _, perm := range perms {
+		if _, ok := authz.Lookup(perm); !ok {
+			panic("middleware: unregistered permission " + perm)
+		}
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			a, ok := identity.ActorFrom(r.Context())
+			if !ok {
+				httpx.WriteError(w, r, httpx.ErrUnauthorized)
+				return
+			}
+			for _, perm := range perms {
+				if a.Can(perm) {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			httpx.WriteError(w, r, httpx.ErrForbidden)
+		})
+	}
+}
+
 // RequireModule rejects tenant requests when module code is not enabled. It
 // panics on unknown module codes.
 func RequireModule(code string) func(http.Handler) http.Handler {

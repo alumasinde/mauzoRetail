@@ -39,6 +39,12 @@ import (
 
 	// Phase 6 — purchasing & suppliers.
 	_ "mauzoretail/internal/modules/purchasing"
+
+	// Phase 7 — sales, payments & POS.
+	_ "mauzoretail/internal/modules/customers"
+	_ "mauzoretail/internal/modules/payments"
+	_ "mauzoretail/internal/modules/pos"
+	_ "mauzoretail/internal/modules/sales"
 )
 
 // init marks the permission registry complete: every module above has run its
